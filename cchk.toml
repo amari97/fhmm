@@ -1,0 +1,25 @@
+# Commit, branch, author and file rules, checked by the commit-check pre-commit hooks
+# and by the CI workflow. Reference: https://commit-check.com
+
+[commit]
+# Conventional Commits are enforced by default: <type>(<scope>): <description>
+subject_max_length = 72
+# A full name: at least two words, no e-mail characters.
+author_name_pattern = '^[^\s@<>]+( [^\s@<>]+)+$'
+ignore_authors = ["dependabot[bot]"]
+
+[files]
+max_size = "1MB"
+# Keep secrets, caches, binary artifacts and data files out of the repository.
+prohibited_patterns = [
+    ".env",
+    "*.env",
+    ".DS_Store",
+    "*.pyc",
+    "*.pkl",
+    "*.pickle",
+    "*.h5",
+    "*.hdf5",
+    "*.parquet",
+    "*.csv",
+]

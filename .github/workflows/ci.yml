@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # `edited` re-checks the pull request title after a rename.
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,7 +15,29 @@ permissions:
   contents: read
 
 jobs:
+  commit-check:
+    # Commit messages, branch name, PR title, authors and files, against cchk.toml.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: commit-check/commit-check-action@v2
+        with:
+          message: true
+          branch: true
+          pr-title: true
+          author-name: true
+          author-email: true
+          files: true
+          job-summary: true
+
   lint:
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +52,7 @@ jobs:
       - run: uv run pre-commit run --all-files --show-diff-on-failure
 
   test:
+    if: github.event.action != 'edited'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

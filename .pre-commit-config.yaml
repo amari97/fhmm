@@ -1,4 +1,4 @@
-default_install_hook_types: [pre-commit, commit-msg]
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -34,8 +34,13 @@ repos:
         types: [python]
         pass_filenames: false
 
-  - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v4.0.0
+  # Commit message and branch name policy, configured in cchk.toml.
+  # https://commit-check.com
+  - repo: https://github.com/commit-check/commit-check
+    rev: v2.29.0
     hooks:
-      - id: conventional-pre-commit
-        stages: [commit-msg]
+      - id: check-message
+      - id: check-branch
+      - id: check-author-name
+      - id: check-author-email
+      - id: check-files # at pre-push: size and prohibited paths of committed files
