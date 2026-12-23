@@ -89,7 +89,7 @@ def hidden_state_index(n_hidden: int, n_chain: int) -> list[int]:
 
 def handle_covariates(
     index: int | str,
-    split_time: Sequence[int],
+    split_time: Sequence[int] | NDArray[np.int64],
     enumeration: NDArray[Any],
     *,
     covariates_initial: NDArray[Any] | None = None,

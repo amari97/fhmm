@@ -26,3 +26,7 @@ All notable changes are documented here. The format follows
   weights) and `MultivariateNormal` (tied covariance), with shared or patient-specific
   intercepts and a settable `hyper_param`. Log-densities are correct and handle missing
   values.
+- `fhmm.forward_backward`: scaled forward-backward recursion of the structured
+  variational approximation (`forward_backward`, `two_slice`), for sequences of
+  unequal length with covariates and frozen transitions. Returns an immutable
+  `Posterior` with the smoothing (`gamma`) and filtering (`alpha`) distributions.
