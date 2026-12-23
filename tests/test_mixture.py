@@ -5,12 +5,12 @@ import numpy as np
 import pytest
 from test_model import PB, PG, K, build
 
-from fhmm._subsampling import Subsampling
 from fhmm.convergence import RelativeDiff
 from fhmm.distributions import ConditionalCategorical
 from fhmm.mixture import FMM
 from fhmm.model import FHMM
 from fhmm.parametrizations import initial_gamma, initial_simple
+from fhmm.subsampling import Subsampling
 
 
 def mixture(n_chain: int = 1, *, seed: int = 0, **kwargs: Any) -> FMM:

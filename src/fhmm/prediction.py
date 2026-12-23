@@ -22,8 +22,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import kron_probs, kron_vecmat, sample_categorical
-from fhmm.exact_inference import marginals
+from fhmm.inference.exact import marginals
+from fhmm.utils.numerics import kron_probs, kron_vecmat, sample_categorical
 
 if TYPE_CHECKING:
     from fhmm.model import FHMM, _Run

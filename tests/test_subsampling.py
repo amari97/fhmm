@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from fhmm._subsampling import Subsampling, event_probability, subsample_weights
+from fhmm.subsampling import Subsampling, event_probability, subsample_weights
 
 
 def test_uniform_weights() -> None:

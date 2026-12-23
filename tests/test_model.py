@@ -5,12 +5,11 @@ from typing import Any, Literal
 import numpy as np
 import pytest
 
-from fhmm._subsampling import Subsampling
-from fhmm.binary import BinaryEmission
 from fhmm.convergence import Combined, RelativeDiff
 from fhmm.distributions import ConditionalCategorical
-from fhmm.emission_variables import MultivariateNormal, ParametricBernoulli
-from fhmm.gaussian import GaussianEmission
+from fhmm.emissions.binary import BinaryEmission
+from fhmm.emissions.gaussian import GaussianEmission
+from fhmm.emissions.variables import MultivariateNormal, ParametricBernoulli
 from fhmm.model import FHMM
 from fhmm.parametrizations import (
     band_mask,
@@ -23,6 +22,7 @@ from fhmm.parametrizations import (
     transition_covariates_penalty,
     transition_simple,
 )
+from fhmm.subsampling import Subsampling
 from fhmm.time_sampling import NewEventSampling, UniformTimes
 
 K, PB, PG = 3, 4, 2

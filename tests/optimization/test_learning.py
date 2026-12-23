@@ -3,7 +3,7 @@ from collections.abc import Sequence
 import pytest
 
 from fhmm.convergence import Combined, Monitor, RelativeDiff, Threshold
-from fhmm.learning import EMModel, Score, fit_em, fit_vi
+from fhmm.optimization.learning import EMModel, Score, fit_em, fit_vi
 
 
 class FakeModel:

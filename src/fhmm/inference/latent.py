@@ -13,13 +13,13 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from fhmm.distributions import ConditionalCategorical
-from fhmm.exact_inference import (
+from fhmm.inference.exact import (
     ExactPosterior,
     forward_backward_exact,
     marginals,
     two_slice_exact,
 )
-from fhmm.forward_backward import (
+from fhmm.inference.forward_backward import (
     Posterior,
     Sequences,
     forward_backward,

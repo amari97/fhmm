@@ -5,7 +5,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from fhmm._numerics import (
+from fhmm.utils.numerics import (
     hvp,
     is_pos_def,
     kron_matvec,

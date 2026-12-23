@@ -2,9 +2,10 @@
 
 The joint state ``(h_1, ..., h_C)`` takes ``K^C`` values and the joint transition
 matrix is the Kronecker product of the chain matrices. Forward-backward is run on the
-joint state without forming the ``K^C x K^C`` matrix (see `fhmm._numerics.kron_matvec`),
-which costs ``O(C K^(C+1))`` per time step and observation. Use it when ``K^C`` is
-small, or as a reference for the variational approximation.
+joint state without forming the ``K^C x K^C`` matrix (see
+`fhmm.utils.numerics.kron_matvec`), which costs ``O(C K^(C+1))`` per time step and
+observation. Use it when ``K^C`` is small, or as a reference for the variational
+approximation.
 
 Shapes: ``N`` observations, ``C`` chains and ``K`` states per chain. Distributions
 over the joint state have shape ``(N, K, ..., K)`` with ``C`` state axes.
@@ -16,9 +17,9 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import kron_matvec, kron_vecmat, normalize_prob
 from fhmm.distributions import ConditionalCategorical
-from fhmm.forward_backward import Sequences, transition_matrices
+from fhmm.inference.forward_backward import Sequences, transition_matrices
+from fhmm.utils.numerics import kron_matvec, kron_vecmat, normalize_prob
 
 
 @dataclass(frozen=True, eq=False)
@@ -209,7 +210,7 @@ def two_slice_exact(
 
     Returns:
         Array of shape ``(N - n_sequences, C, K, K)``, laid out as in
-        `fhmm.forward_backward.two_slice`.
+        `fhmm.inference.forward_backward.two_slice`.
     """
     loglik = np.asarray(emission_loglik, dtype=np.float64)
     mask = None if compute_transition is None else np.asarray(compute_transition, bool)

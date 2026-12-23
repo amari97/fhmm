@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 from inference_models import C, K, make_model, make_sequences
 
-import fhmm.latent
-from fhmm.exact_inference import forward_backward_exact, marginals, two_slice_exact
-from fhmm.forward_backward import forward_backward, two_slice
-from fhmm.latent import LatentPosterior
+import fhmm.inference.latent
+from fhmm.inference.exact import forward_backward_exact, marginals, two_slice_exact
+from fhmm.inference.forward_backward import forward_backward, two_slice
+from fhmm.inference.latent import LatentPosterior
 
 
 def build(exact: bool = False, seed: int = 0) -> tuple[LatentPosterior, Any]:
@@ -22,13 +22,13 @@ def build(exact: bool = False, seed: int = 0) -> tuple[LatentPosterior, Any]:
 
 def count_calls(monkeypatch: pytest.MonkeyPatch, name: str) -> list[int]:
     calls = [0]
-    original = getattr(fhmm.latent, name)
+    original = getattr(fhmm.inference.latent, name)
 
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         calls[0] += 1
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(fhmm.latent, name, wrapper)
+    monkeypatch.setattr(fhmm.inference.latent, name, wrapper)
     return calls
 
 

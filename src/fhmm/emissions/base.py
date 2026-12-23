@@ -1,6 +1,6 @@
 """Base class of the emissions, and the machinery of their M-step.
 
-An *emission* couples an emission variable (see `fhmm.emission_variables`) with what
+An *emission* couples an emission variable (see `fhmm.emissions.variables`) with what
 the FHMM needs from it:
 
 * `BaseEmission.variational_logh`: its contribution to the log-potentials ``logh`` of
@@ -10,7 +10,7 @@ the FHMM needs from it:
 * `BaseEmission.objective`: the penalized negative expected log-likelihood (the term
   of the ELBO) at the current parameters;
 * `BaseEmission.fit`: its M-step, a few iterations of accelerated proximal gradient
-  (`fhmm.solvers.ProximalGradient`) on that objective.
+  (`fhmm.optimization.solvers.ProximalGradient`) on that objective.
 
 New emissions are written by subclassing `BaseEmission`. A subclass provides a pure
 JAX function of the flat parameter vector, `_sum_loss`, the sum over the observations
@@ -42,10 +42,10 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import flag_mask, float64, hvp
-from fhmm.emission_variables import AdditiveMean
+from fhmm.emissions.variables import AdditiveMean
+from fhmm.optimization.solvers import ProximalGradient, group_soft_threshold
 from fhmm.penalties import PenaltySpec
-from fhmm.solvers import ProximalGradient, group_soft_threshold
+from fhmm.utils.numerics import flag_mask, float64, hvp
 
 _PROX_KINDS = ("glasso",)
 
@@ -89,7 +89,7 @@ class BaseEmission(ABC):
         max_iter: Maximum number of proximal gradient iterations per M-step.
         tol: Stopping tolerance of the proximal gradient.
         warm_momentum: Continue the momentum across successive M-steps, see
-            `fhmm.solvers.ProximalGradient`.
+            `fhmm.optimization.solvers.ProximalGradient`.
     """
 
     variable: AdditiveMean

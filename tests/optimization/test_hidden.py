@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from fhmm.distributions import ConditionalCategorical
-from fhmm.hidden import CategoricalMStep
+from fhmm.optimization.hidden import CategoricalMStep
 from fhmm.parametrizations import band_mask, initial_simple, transition_simple
 from fhmm.penalties import Penalty, l2
 

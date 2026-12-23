@@ -20,8 +20,8 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import is_pos_def
 from fhmm.distributions import ParametrizedVariable
+from fhmm.utils.numerics import is_pos_def
 
 
 def _identity(x: Any) -> Any:

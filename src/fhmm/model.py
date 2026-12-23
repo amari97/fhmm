@@ -1,7 +1,7 @@
 """The factorial hidden Markov model and its EM fitting.
 
 ``C`` chains of ``K`` states evolve independently; the observations of an individual
-depend on the states of all chains through the emissions (see `fhmm.base_emission`).
+depend on the states of all chains through the emissions (see `fhmm.emissions.base`).
 The posterior of the hidden states is approximated by structured mean-field
 variational inference (independent chains given the emission log-potentials), or
 computed exactly over the ``K ** C`` joint states.
@@ -29,19 +29,19 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._data import lengths, reshape_data
-from fhmm._numerics import sample_categorical
-from fhmm._subsampling import Subsampling
-from fhmm.base_emission import BaseEmission
 from fhmm.convergence import Combined, Monitor, RelativeDiff, Threshold
 from fhmm.distributions import ConditionalCategorical
-from fhmm.forward_backward import Sequences
-from fhmm.hidden import CategoricalMStep
-from fhmm.latent import LatentPosterior
-from fhmm.learning import Callback, Score, fit_em, fit_vi
+from fhmm.emissions.base import BaseEmission
+from fhmm.inference.forward_backward import Sequences
+from fhmm.inference.latent import LatentPosterior
+from fhmm.optimization.hidden import CategoricalMStep
+from fhmm.optimization.learning import Callback, Score, fit_em, fit_vi
 from fhmm.penalties import PenaltySpec
 from fhmm.prediction import Inference
+from fhmm.subsampling import Subsampling
 from fhmm.time_sampling import AllTimes, TimeSampler
+from fhmm.utils.data import lengths, reshape_data
+from fhmm.utils.numerics import sample_categorical
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +146,7 @@ class FHMM:
     """Factorial hidden Markov model.
 
     Args:
-        emissions: The emissions, `fhmm.base_emission.BaseEmission` instances. The
+        emissions: The emissions, `fhmm.emissions.base.BaseEmission` instances. The
             columns of the data are split between them in order, according to their
             dimension.
         initial: Initial distribution of the chains: a

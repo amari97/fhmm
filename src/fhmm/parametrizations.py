@@ -27,8 +27,8 @@ import numpy as np
 from jax import Array
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import softmax
 from fhmm.penalties import NonSmoothTerm, Penalty, SmoothTerm, l2
+from fhmm.utils.numerics import softmax
 
 Params = Sequence[Any]
 """Tuple of parameter arrays."""

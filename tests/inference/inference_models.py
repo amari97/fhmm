@@ -6,7 +6,7 @@ import jax
 import numpy as np
 
 from fhmm.distributions import ConditionalCategorical
-from fhmm.forward_backward import Sequences
+from fhmm.inference.forward_backward import Sequences
 
 C, K = 2, 3
 

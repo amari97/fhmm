@@ -17,14 +17,14 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._subsampling import Subsampling
-from fhmm.base_emission import BaseEmission
 from fhmm.convergence import Monitor
 from fhmm.distributions import ConditionalCategorical
-from fhmm.learning import Callback
+from fhmm.emissions.base import BaseEmission
 from fhmm.model import FHMM
+from fhmm.optimization.learning import Callback
 from fhmm.parametrizations import transition_simple
 from fhmm.penalties import PenaltySpec
+from fhmm.subsampling import Subsampling
 
 
 def _rows(data: ArrayLike, dimension: int) -> list[NDArray[np.float64]]:

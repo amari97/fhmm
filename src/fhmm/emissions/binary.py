@@ -7,7 +7,7 @@ negative log-likelihood of output ``j`` is::
     w_j * ( a_j * y * softplus(-e) + (1 - y) * softplus(e) )
 
 where ``w`` and ``a`` are the two rows of ``class_weight`` (see
-`fhmm.emission_variables.ParametricBernoulli`). Its expectation under independent
+`fhmm.emissions.variables.ParametricBernoulli`). Its expectation under independent
 hidden states has no closed form when there are several chains, so the E-step and the
 M-step use a bound, chosen by ``approximation``:
 
@@ -34,11 +34,11 @@ from jax.nn import softplus
 from jax.scipy.special import expit
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._data import row_selection
-from fhmm._numerics import float64
-from fhmm.base_emission import BaseEmission, joint_predictor
-from fhmm.emission_variables import ParametricBernoulli
+from fhmm.emissions.base import BaseEmission, joint_predictor
+from fhmm.emissions.variables import ParametricBernoulli
 from fhmm.penalties import PenaltySpec
+from fhmm.utils.data import row_selection
+from fhmm.utils.numerics import float64
 
 Approximation = Literal["tanh", "taylor", "exact"]
 _APPROXIMATIONS: tuple[str, ...] = get_args(Approximation)
@@ -146,7 +146,7 @@ class BinaryEmission(BaseEmission):
     """Binary outputs with a logistic link.
 
     Args:
-        variable: The `fhmm.emission_variables.ParametricBernoulli` variable.
+        variable: The `fhmm.emissions.variables.ParametricBernoulli` variable.
         approximation: ``"tanh"``, ``"taylor"`` or ``"exact"``, see the module
             documentation.
         **kwargs: Penalties, constraints and solver options, see `BaseEmission`.

@@ -92,6 +92,7 @@ ignore_missing_imports = true
 minversion = "8.0"
 addopts = "-ra --strict-markers --strict-config --doctest-modules --cov=fhmm --cov-report=term-missing"
 testpaths = ["tests", "src"]
+pythonpath = ["tests"]
 
 [tool.coverage.report]
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@(abc\\.)?abstractmethod"]

@@ -102,6 +102,13 @@ All notable changes are documented here. The format follows
   vectorized over all the rows (no recursion over time). It reuses the FHMM machinery
   (variational or exact inference, subsampling, penalties, saving, tracking) and offers
   `fit`, `score`, `sample`, `predict_proba`, `predict`, `bic` and `aic` on `(n, p)` arrays.
+- The package is organized by topic: public modules stay at the top level (`model`,
+  `mixture`, `prediction`, `parametrizations`, `penalties`, `distributions`,
+  `convergence`, `time_sampling`, `subsampling`, `tracking`, `plotting`), the emissions
+  are in `fhmm.emissions` (`base`, `binary`, `gaussian`, `variables`), the recursions
+  in `fhmm.inference`, the solvers, M-steps and fitting loops in `fhmm.optimization`,
+  and the helpers in `fhmm.utils`. `FHMM`, `FMM` are exported by `fhmm`. The tests mirror
+  this layout. Earlier entries below use the previous module names.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.

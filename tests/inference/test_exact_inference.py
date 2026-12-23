@@ -15,12 +15,12 @@ from inference_models import (
 )
 
 from fhmm.distributions import ConditionalCategorical
-from fhmm.exact_inference import (
+from fhmm.inference.exact import (
     forward_backward_exact,
     marginals,
     two_slice_exact,
 )
-from fhmm.forward_backward import Sequences, forward_backward, two_slice
+from fhmm.inference.forward_backward import Sequences, forward_backward, two_slice
 
 JOINT = (K,) * C
 

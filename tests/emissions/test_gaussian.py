@@ -4,8 +4,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from fhmm.emission_variables import MultivariateNormal
-from fhmm.gaussian import GaussianEmission
+from fhmm.emissions.gaussian import GaussianEmission
+from fhmm.emissions.variables import MultivariateNormal
 from fhmm.parametrizations import (
     emission_monotone,
     emission_monotone_penalty,

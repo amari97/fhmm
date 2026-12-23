@@ -14,7 +14,7 @@ from inference_models import (
 )
 
 from fhmm.distributions import ConditionalCategorical
-from fhmm.forward_backward import Sequences, forward_backward, two_slice
+from fhmm.inference.forward_backward import Sequences, forward_backward, two_slice
 
 
 def brute_force(

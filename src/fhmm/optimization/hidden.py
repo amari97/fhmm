@@ -10,7 +10,7 @@ penalty, where ``E_n`` is the posterior expectation of the indicator of the pair
   first time step;
 * for the transitions, the posterior ``xi`` of consecutive pairs.
 
-The optimizer is truncated Newton (`fhmm.solvers.minimize_tnc`).
+The optimizer is truncated Newton (`fhmm.optimization.solvers.minimize_tnc`).
 """
 
 from collections.abc import Callable
@@ -22,11 +22,11 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.optimize import Bounds
 
-from fhmm._data import row_selection
-from fhmm._numerics import flag_mask, float64
 from fhmm.distributions import ConditionalCategorical
+from fhmm.optimization.solvers import minimize_tnc
 from fhmm.penalties import Penalty, PenaltySpec
-from fhmm.solvers import minimize_tnc
+from fhmm.utils.data import row_selection
+from fhmm.utils.numerics import flag_mask, float64
 
 _EPS = 1e-12  # keeps the logarithm finite where a probability is zero
 

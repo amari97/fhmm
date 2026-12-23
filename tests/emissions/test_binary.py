@@ -4,8 +4,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from fhmm.binary import BinaryEmission, normalize_class_weight
-from fhmm.emission_variables import ParametricBernoulli
+from fhmm.emissions.binary import BinaryEmission, normalize_class_weight
+from fhmm.emissions.variables import ParametricBernoulli
 from fhmm.parametrizations import (
     emission_monotone,
     emission_monotone_penalty,

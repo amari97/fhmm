@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from fhmm._data import (
+from fhmm.utils.data import (
     data_indexing,
     handle_covariates,
     hidden_state_index,

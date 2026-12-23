@@ -5,7 +5,11 @@ import numpy as np
 import pytest
 from scipy.optimize import Bounds, minimize
 
-from fhmm.solvers import ProximalGradient, group_soft_threshold, minimize_tnc
+from fhmm.optimization.solvers import (
+    ProximalGradient,
+    group_soft_threshold,
+    minimize_tnc,
+)
 
 rng = np.random.default_rng(0)
 N, P, GROUP = 80, 12, 3

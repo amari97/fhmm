@@ -5,7 +5,7 @@ parameters ``logh``: chain ``c`` is a hidden Markov chain whose emission
 log-likelihood at row ``r`` is ``logh[r, c]``. Inference is thus one scaled
 forward-backward recursion per chain, performed here for all chains at once.
 
-Shapes: ``N`` observations (rows of the time-major layout, see `fhmm._data`), ``C``
+Shapes: ``N`` observations (rows of the time-major layout, see `fhmm.utils.data`), ``C``
 chains and ``K`` states per chain.
 """
 
@@ -15,9 +15,9 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._data import data_indexing, handle_covariates
-from fhmm._numerics import normalize_prob
 from fhmm.distributions import ConditionalCategorical
+from fhmm.utils.data import data_indexing, handle_covariates
+from fhmm.utils.numerics import normalize_prob
 
 
 @dataclass(frozen=True, eq=False)

@@ -3,7 +3,7 @@
 The observation ``y`` of an individual in hidden states ``h`` is
 ``N(sum_c mu[c, h_c], Sigma)``. The expected log-likelihood under independent
 chains has a closed form, so the M-step is exact and no bound is needed. The
-parameters of the M-step are those of `fhmm.emission_variables.MultivariateNormal`:
+parameters of the M-step are those of `fhmm.emissions.variables.MultivariateNormal`:
 the Cholesky parametrization of the covariance, followed by the mean blocks. The
 penalties and constraints refer to the mean blocks only.
 
@@ -19,11 +19,11 @@ from jax.scipy.linalg import solve_triangular
 from numpy.typing import ArrayLike, NDArray
 from scipy.linalg import solve_triangular as np_solve_triangular
 
-from fhmm._data import row_selection
-from fhmm._numerics import float64
-from fhmm.base_emission import BaseEmission, joint_predictor
-from fhmm.emission_variables import MultivariateNormal
+from fhmm.emissions.base import BaseEmission, joint_predictor
+from fhmm.emissions.variables import MultivariateNormal
 from fhmm.penalties import PenaltySpec
+from fhmm.utils.data import row_selection
+from fhmm.utils.numerics import float64
 
 
 def _expected_loss(
@@ -64,7 +64,7 @@ class GaussianEmission(BaseEmission):
     """Gaussian outputs.
 
     Args:
-        variable: The `fhmm.emission_variables.MultivariateNormal` variable.
+        variable: The `fhmm.emissions.variables.MultivariateNormal` variable.
         penalty: Penalty on the mean blocks (not on the covariance), see
             `BaseEmission`.
         **kwargs: Penalties, constraints and solver options, see `BaseEmission`.

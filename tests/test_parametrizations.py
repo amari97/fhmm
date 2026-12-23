@@ -5,7 +5,6 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from fhmm._numerics import flatten_params
 from fhmm.parametrizations import band_mask as package_band_mask
 from fhmm.parametrizations import (
     emission_monotone,
@@ -18,6 +17,7 @@ from fhmm.parametrizations import (
     transition_covariates_penalty,
     transition_simple,
 )
+from fhmm.utils.numerics import flatten_params
 
 rng = np.random.default_rng(0)
 C, K, Q, P = 3, 4, 5, 2  # chains, states, covariates, output dimensions

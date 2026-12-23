@@ -6,7 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from fhmm.emission_variables import (
+from fhmm.emissions.variables import (
     AdditiveMean,
     MultivariateNormal,
     ParametricBernoulli,

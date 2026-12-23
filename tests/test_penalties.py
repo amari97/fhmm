@@ -3,7 +3,6 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from fhmm._numerics import flatten_params
 from fhmm.penalties import (
     NonSmoothBlock,
     NonSmoothTerm,
@@ -14,6 +13,7 @@ from fhmm.penalties import (
     l2,
     sum_penalties,
 )
+from fhmm.utils.numerics import flatten_params
 
 rng = np.random.default_rng(0)
 TEMPLATE = (np.zeros(3), np.zeros((2, 2)), np.zeros((1, 2, 2)))  # sizes 3, 4, 4

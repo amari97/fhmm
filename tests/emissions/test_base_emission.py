@@ -11,11 +11,11 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._data import row_selection
-from fhmm.base_emission import BaseEmission
-from fhmm.emission_variables import AdditiveMean
+from fhmm.emissions.base import BaseEmission
+from fhmm.emissions.variables import AdditiveMean
 from fhmm.parametrizations import emission_monotone, emission_simple
 from fhmm.penalties import NonSmoothTerm, Penalty, SmoothTerm, l2
+from fhmm.utils.data import row_selection
 
 rng = np.random.default_rng(0)
 N, P, C, K = 30, 2, 1, 3
