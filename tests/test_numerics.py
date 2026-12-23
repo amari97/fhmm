@@ -13,7 +13,6 @@ from fhmm._numerics import (
     kron_vecmat,
     normalize_prob,
     normalize_prob_jnp,
-    positive_part,
     softmax,
 )
 
@@ -35,11 +34,6 @@ def test_softmax_mask_zeroes_entries() -> None:
     p = softmax(jnp.array([0.0, 1.0, 2.0]), mask=jnp.array([1, 0, 1]))
     assert p[1] == 0
     np.testing.assert_allclose(p.sum(), 1.0, rtol=1e-6)
-
-
-def test_positive_part() -> None:
-    out = positive_part(jnp.array([-1.0, 0.0, 2.0]))
-    np.testing.assert_array_equal(out, [0.0, 0.0, 2.0])
 
 
 def test_normalize_prob_axis() -> None:

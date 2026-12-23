@@ -13,3 +13,9 @@ All notable changes are documented here. The format follows
   from the research code.
 - `fhmm.penalties`: one `Penalty` class (smooth L2 terms and non-smooth proximal terms
   on parameter blocks), replacing the three preset-based classes of the research code.
+- `fhmm.parametrizations`: initial (`initial_simple`, `initial_gamma`), transition
+  (`transition_simple`, `transition_covariates`) and emission (`emission_simple`,
+  `emission_monotone`) parametrizations with their penalties. `initial_gamma_penalty`
+  uses the Gaussian priors described in the paper: `alpha` and `beta` centered at 1,
+  covariate weights centered at 0. Emission
+  intercepts can be shared or patient-specific.

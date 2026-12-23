@@ -37,11 +37,6 @@ def softmax(x: Array, axis: int = -1, mask: ArrayLike | None = None) -> Array:
     return unnormalized / unnormalized.sum(axis, keepdims=True)
 
 
-def positive_part(x: Array) -> Array:
-    """Return ``max(x, 0)`` elementwise."""
-    return jnp.where(x > 0, x, 0)
-
-
 def normalize_prob(
     a: ArrayLike,
     axis: int | tuple[int, ...] | None = None,
