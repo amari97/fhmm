@@ -97,6 +97,11 @@ All notable changes are documented here. The format follows
   effects of an emission) and `plot_effects` (signed bars per chain and covariate), with
   the SDSC colour palettes. The original seaborn/pandas dependencies are not needed;
   the plotly figures add hover values, zoom and legend toggling.
+- `fhmm.mixture.FMM`: factorial mixture model, the FHMM without time dependence. Rows
+  are independent, each with its own initial-distribution covariates, so inference is
+  vectorized over all the rows (no recursion over time). It reuses the FHMM machinery
+  (variational or exact inference, subsampling, penalties, saving, tracking) and offers
+  `fit`, `score`, `sample`, `predict_proba`, `predict`, `bic` and `aic` on `(n, p)` arrays.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.
