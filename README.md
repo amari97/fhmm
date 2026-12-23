@@ -1,6 +1,7 @@
 # fhmm
 
 [![CI](https://github.com/amari97/fhmm/actions/workflows/ci.yml/badge.svg)](https://github.com/amari97/fhmm/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/amari97/fhmm/graph/badge.svg)](https://codecov.io/gh/amari97/fhmm)
 
 Factorial hidden Markov models in Python (JAX), with a custom fitting procedure and
 user-defined parametrizations, penalties and constraints. It was written to learn

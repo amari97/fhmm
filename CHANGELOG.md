@@ -113,6 +113,8 @@ All notable changes are documented here. The format follows
   deployed to GitHub Pages by `.github/workflows/docs.yml`): method, an executed
   tutorial on simulated data, a customization guide, speed benchmarks and the API
   reference. The README now explains the method and shows the model diagram.
+- CI uploads the coverage report to Codecov (from the Ubuntu, Python 3.12 job) and the
+  README shows the badge.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.
