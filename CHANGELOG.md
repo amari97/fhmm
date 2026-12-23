@@ -19,3 +19,6 @@ All notable changes are documented here. The format follows
   uses the Gaussian priors described in the paper: `alpha` and `beta` centered at 1,
   covariate weights centered at 0. Emission
   intercepts can be shared or patient-specific.
+- `fhmm.distributions`: `ParametrizedVariable` (flat/blocked parameters) and
+  `ConditionalCategorical`, the variable behind the initial and transition
+  distributions, with working `sample`.

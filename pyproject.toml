@@ -46,6 +46,7 @@ select = ["E", "W", "F", "I", "B", "C4", "UP", "ARG", "SIM", "PL", "NPY"]
 ignore = [
     "B008",    # function calls in argument defaults
     "PLR0913", # too many arguments
+    "PLR0917", # too many positional arguments
     "PLR0915", # too many statements
     "PLR2004", # magic values in comparisons
     "E741",    # ambiguous variable name
