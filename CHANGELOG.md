@@ -22,3 +22,7 @@ All notable changes are documented here. The format follows
 - `fhmm.distributions`: `ParametrizedVariable` (flat/blocked parameters) and
   `ConditionalCategorical`, the variable behind the initial and transition
   distributions, with working `sample`.
+- `fhmm.emission_variables`: `AdditiveMean`, `ParametricBernoulli` (logistic link, class
+  weights) and `MultivariateNormal` (tied covariance), with shared or patient-specific
+  intercepts and a settable `hyper_param`. Log-densities are correct and handle missing
+  values.

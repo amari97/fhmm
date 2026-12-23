@@ -53,8 +53,13 @@ class ParametrizedVariable:
     @param.setter
     def param(self, value: ArrayLike | Sequence[ArrayLike]) -> None:
         blocks = value if isinstance(value, tuple) else (value,)
-        self._param = tuple(np.array(x, dtype=np.float64) for x in blocks)
+        converted = tuple(np.array(x, dtype=np.float64) for x in blocks)
+        self._validate_param(converted)
+        self._param = converted
         self._shapes = [p.shape for p in self._param]
+
+    def _validate_param(self, param: tuple[NDArray[np.float64], ...]) -> None:
+        """Hook for subclasses to reject invalid parameters."""
 
     @property
     def shapes(self) -> list[tuple[int, ...]]:
@@ -67,7 +72,7 @@ class ParametrizedVariable:
 
     def nb_param(self) -> int:
         """Total number of scalar parameters."""
-        return int(sum(np.prod(s) for s in self._shapes))
+        return int(self.flatten_param().shape[0])
 
     def reshape_param(self, value: Any, use_jnp: bool = False) -> tuple[Any, ...]:
         """Split a flat vector into parameter blocks of the right shapes."""
