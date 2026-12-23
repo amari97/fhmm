@@ -110,7 +110,7 @@ class NonSmoothTerm:
     """A proximal penalty of type ``kind`` on the given parameter ``blocks``.
 
     ``kind`` is the name of a proximal operator known to the M-step solver (for
-    example ``"glasso_w"``, a weighted group lasso); ``axis`` is the axis of each block
+    example ``"glasso"``, a group lasso); ``axis`` is the axis of each block
     along which groups are formed.
     """
 

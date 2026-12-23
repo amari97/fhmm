@@ -78,6 +78,17 @@ class AdditiveMean(ParametrizedVariable):
     def hyper_param(self, value: dict[str, Any]) -> None:
         self._hyper_param = dict(value)
         self.mean_func = partial(self._raw_mean_func, **self._hyper_param)
+        self._hyper_version = getattr(self, "_hyper_version", 0) + 1
+        if hasattr(self, "_version"):
+            self._version += 1
+
+    @property
+    def hyper_version(self) -> int:
+        """Counter incremented whenever the hyper-parameters are reassigned.
+
+        Functions compiled from `mean_func` must be rebuilt when it changes.
+        """
+        return self._hyper_version
 
     # ---------------------------------------------------------- linear predictor
 
@@ -340,6 +351,8 @@ class MultivariateNormal(AdditiveMean):
     def chol(self, value: ArrayLike) -> None:
         chol = np.asarray(value, dtype=np.float64)
         self._chol = chol
+        if hasattr(self, "_version"):
+            self._version += 1
         self._cov = chol @ chol.T
         inverse = np.linalg.inv(chol)
         self._inv_cov = inverse.T @ inverse

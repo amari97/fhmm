@@ -217,7 +217,7 @@ def test_emission_monotone_penalty_is_group_lasso_on_increments() -> None:
     pen = emission_monotone_penalty(template)
     assert pen.smooth(jnp.ones(P + 2 * P * C * (K - 1))) == 0
     (block,) = pen.nonsmooth
-    assert block.kind == "glasso_w"
+    assert block.kind == "glasso"
     assert block.axis == -1
     assert block.shape == (2, P, C, K - 1)
 

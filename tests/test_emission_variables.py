@@ -123,6 +123,16 @@ def test_changing_hyper_param_changes_the_parametrization() -> None:
     np.testing.assert_allclose(var.linear_predictor(None), 2 * base)
 
 
+def test_hyper_param_change_bumps_both_counters() -> None:
+    var = additive()
+    version, hyper_version = var.version, var.hyper_version
+    var.hyper_param = {}
+    assert var.version == version + 1
+    assert var.hyper_version == hyper_version + 1
+    var.param = simple_param()  # parameters do not invalidate compiled functions
+    assert var.hyper_version == hyper_version + 1
+
+
 # ------------------------------------------------------------ ParametricBernoulli
 
 
@@ -259,6 +269,13 @@ def test_covariance_derived_quantities() -> None:
     np.testing.assert_allclose(var.inv_cov, np.linalg.inv(cov), rtol=1e-8)
     np.testing.assert_allclose(var.log_det, np.linalg.slogdet(cov)[1])
     np.testing.assert_allclose(var.det, np.linalg.det(cov))
+
+
+def test_changing_the_covariance_bumps_the_version() -> None:
+    var = gaussian()
+    version = var.version
+    var.cov = 2 * np.eye(P)
+    assert var.version > version
 
 
 def test_non_positive_definite_covariance_is_projected_with_a_warning() -> None:

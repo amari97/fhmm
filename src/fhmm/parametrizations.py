@@ -295,7 +295,7 @@ def emission_monotone_penalty(template: Params) -> Penalty:
 
     The increments are the last parameter block. Groups are formed along the last axis.
     """
-    return Penalty(template, nonsmooth=[NonSmoothTerm("glasso_w", (-1,), -1)])
+    return Penalty(template, nonsmooth=[NonSmoothTerm("glasso", (-1,), -1)])
 
 
 __all__ = [

@@ -48,3 +48,13 @@ All notable changes are documented here. The format follows
 - `fhmm.learning`: `fit_em` and `fit_vi` fitting loops driven by a convergence monitor,
   with an `EMModel` protocol and an optional progress callback. The model is always
   finalized, also after an error or a keyboard interrupt.
+- `fhmm.base_emission`, `fhmm.binary`, `fhmm.gaussian`: the emissions. `BaseEmission`
+  holds the penalties, the box constraints, the compilation and the proximal gradient
+  M-step; a new emission only provides the expected loss and how to read and write its
+  parameters. `BinaryEmission` has the `"tanh"`, `"taylor"` and `"exact"` objectives
+  (the exact one for any number of chains), `GaussianEmission` the closed-form one.
+  The log-potentials of the E-step are the gradient of the expected loss with respect
+  to the posterior, so the E-step and the M-step use the same bound, and the
+  variational parameter of the tanh bound is recomputed at each call. Computations run
+  in double precision inside a local scope; the global JAX setting is untouched.
+- The `"glasso_w"` penalty kind is now `"glasso"` (its weights were never used).

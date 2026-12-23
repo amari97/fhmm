@@ -103,9 +103,9 @@ def test_penalty_combines_smooth_terms_and_callables() -> None:
 def test_penalty_nonsmooth_blocks() -> None:
     pen = Penalty(
         TEMPLATE,
-        nonsmooth=[NonSmoothTerm("glasso_w", (-1,), -1), NonSmoothTerm("x", (0, 1), 0)],
+        nonsmooth=[NonSmoothTerm("glasso", (-1,), -1), NonSmoothTerm("x", (0, 1), 0)],
     )
-    assert [b.kind for b in pen.nonsmooth] == ["glasso_w", "x", "x"]
+    assert [b.kind for b in pen.nonsmooth] == ["glasso", "x", "x"]
     last, first, second = pen.nonsmooth
     assert isinstance(last, NonSmoothBlock)
     assert last.shape == (1, 2, 2)
