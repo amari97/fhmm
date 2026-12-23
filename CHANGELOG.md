@@ -91,6 +91,12 @@ All notable changes are documented here. The format follows
   configuration, the ELBO at every iteration and, optionally, parameter summaries to the
   active MLflow run; `log_model` stores the fitted model as an artifact. `FHMM.fit` now
   also reports the variational iterations (`vi_objective`) to the callback.
+- `fhmm.plotting` (optional extras `fhmm[plot]` for matplotlib and `fhmm[interactive]`
+  for plotly, chosen with `backend=`): `plot_states`
+  (stacked state probabilities per chain), `plot_emission_effects` (heatmaps of the state
+  effects of an emission) and `plot_effects` (signed bars per chain and covariate), with
+  the SDSC colour palettes. The original seaborn/pandas dependencies are not needed;
+  the plotly figures add hover values, zoom and legend toggling.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.
