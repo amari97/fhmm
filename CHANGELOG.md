@@ -30,3 +30,10 @@ All notable changes are documented here. The format follows
   variational approximation (`forward_backward`, `two_slice`), for sequences of
   unequal length with covariates and frozen transitions. Returns an immutable
   `Posterior` with the smoothing (`gamma`) and filtering (`alpha`) distributions.
+- `fhmm.exact_inference`: exact forward-backward over the joint hidden state
+  (`forward_backward_exact`, `two_slice_exact`, `marginals`), without forming the
+  Kronecker product of the transition matrices.
+- `fhmm.latent.LatentPosterior`: posterior of the hidden states (variational or exact)
+  that is computed once and reused until the log-emissions, the distributions or the
+  query arguments change. Parameter arrays of variables are now read-only and
+  variables expose a `version` counter.

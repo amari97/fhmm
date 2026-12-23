@@ -146,7 +146,7 @@ def _shifted_exp(logh: NDArray[np.float64]) -> tuple[NDArray[Any], NDArray[Any]]
     return np.exp(logh - peak), peak[..., 0]
 
 
-def _transition_matrices(
+def transition_matrices(
     transition: ConditionalCategorical,
     sequences: Sequences,
     t: int,
@@ -215,7 +215,7 @@ def forward_backward(
     alpha[:n_first], scale[:n_first] = first, first_scale[..., 0]
     for t in range(1, sequences.max_time):
         rows = sequences.rows(t)
-        trans = _transition_matrices(transition, sequences, t, mask, nb_iter)
+        trans = transition_matrices(transition, sequences, t, mask, nb_iter)
         previous = alpha[sequences.rows(t - 1)][sequences.continues(t)]
         predicted = np.einsum("nci,ncij->ncj", previous, trans)
         current, current_scale = normalize_prob(
@@ -227,7 +227,7 @@ def forward_backward(
     beta = np.ones_like(emission) / scale[..., None]
     for t in range(sequences.max_time - 1, 0, -1):
         rows = sequences.rows(t)
-        trans = _transition_matrices(transition, sequences, t, mask, nb_iter)
+        trans = transition_matrices(transition, sequences, t, mask, nb_iter)
         message = np.einsum("ncj,ncij->nci", beta[rows] * emission[rows], trans)
         target = np.flatnonzero(sequences.continues(t)) + split[t - 1]
         beta[target] = message / scale[target][..., None]
@@ -268,7 +268,7 @@ def two_slice(
     xi = np.zeros((sequences.n_rows - int(split[1]), *logh.shape[1:], logh.shape[2]))
     for t in range(1, sequences.max_time):
         rows = sequences.rows(t)
-        trans = _transition_matrices(transition, sequences, t, mask, nb_iter)
+        trans = transition_matrices(transition, sequences, t, mask, nb_iter)
         previous = posterior.alpha[sequences.rows(t - 1)][sequences.continues(t)]
         future = posterior.beta[rows] * emission[rows]
         joint = trans * previous[..., :, None] * future[..., None, :]

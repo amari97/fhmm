@@ -290,3 +290,30 @@ def test_conditional_probs_single_matches_batched() -> None:
     batched = var.conditional_probs(np.zeros((1, 1)), np.zeros(1))[0]
     assert single.shape == (C, K, K)
     np.testing.assert_allclose(single, batched, rtol=1e-6)
+
+
+def test_version_changes_with_parameters_and_hyper_parameters() -> None:
+    var = ConditionalCategorical(
+        (np.zeros((1, 2, 2)),),
+        transition_simple,
+        support_size=2,
+        dimension=1,
+        dep_dim=2,
+    )
+    start = var.version
+    var.param = (np.ones((1, 2, 2)),)
+    assert var.version == start + 1
+    var.hyper_param = {"mask": np.ones((2, 2))}
+    assert var.version == start + 2
+
+
+def test_parameter_arrays_are_read_only() -> None:
+    var = ConditionalCategorical(
+        (np.zeros((1, 2, 2)),),
+        transition_simple,
+        support_size=2,
+        dimension=1,
+        dep_dim=2,
+    )
+    with pytest.raises(ValueError, match="read-only"):
+        var.param[0][0, 0, 0] = 1.0

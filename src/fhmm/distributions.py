@@ -43,11 +43,23 @@ class ParametrizedVariable:
         self.dimension = dimension
         self.dep_dim = dep_dim
         self.name = name
+        self._version = 0
         self.param = param
 
     @property
+    def version(self) -> int:
+        """Counter incremented whenever the parameters or hyper-parameters change.
+
+        Lets other objects cache quantities computed from this variable.
+        """
+        return self._version
+
+    @property
     def param(self) -> tuple[NDArray[np.float64], ...]:
-        """Tuple of parameter arrays (float64)."""
+        """Tuple of parameter arrays (float64).
+
+        The arrays are read-only: assign a new value to change the parameters.
+        """
         return self._param
 
     @param.setter
@@ -55,7 +67,10 @@ class ParametrizedVariable:
         blocks = value if isinstance(value, tuple) else (value,)
         converted = tuple(np.array(x, dtype=np.float64) for x in blocks)
         self._validate_param(converted)
+        for block in converted:
+            block.setflags(write=False)
         self._param = converted
+        self._version += 1
         self._shapes = [p.shape for p in self._param]
 
     def _validate_param(self, param: tuple[NDArray[np.float64], ...]) -> None:
@@ -144,6 +159,7 @@ class ConditionalCategorical(ParametrizedVariable):
     @hyper_param.setter
     def hyper_param(self, value: dict[str, Any]) -> None:
         self._hyper_param = dict(value)
+        self._version += 1
         bound = partial(self.func, **self._hyper_param)
         single = jax.jit(bound)
         self._single = single
