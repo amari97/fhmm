@@ -58,3 +58,20 @@ All notable changes are documented here. The format follows
   variational parameter of the tanh bound is recomputed at each call. Computations run
   in double precision inside a local scope; the global JAX setting is untouched.
 - The `"glasso_w"` penalty kind is now `"glasso"` (its weights were never used).
+- `fhmm.FHMM` (`fhmm.model`): the factorial HMM with EM fitting. Variational inference
+  by default (exact inference with `exact=True`), static per-emission likelihood
+  weights, patient-specific initial/transition parameters and covariates, prediction
+  horizon with customizable cut-off sampling (`fhmm.time_sampling`: `TimeSampler`
+  protocol, `AllTimes`, `UniformTimes`, `NewEventSampling`), minibatch `Subsampling`,
+  best-model restoration, `sample`, `score`, `aic`, `bic`.
+- `fhmm.hidden.CategoricalMStep`: penalized M-step of the initial and transition
+  distributions; `band_mask` for banded transitions.
+- Exact inference fits the emissions under the joint posterior of the chains
+  (`joint=True` in `BaseEmission.objective`/`fit`): the ELBO then equals the log-likelihood.
+- Variational E-step options `vi_update` (`"parallel"`, `"sequential"`) and `vi_damping`:
+  undamped parallel updates of the chains oscillate and stall far from the optimum
+  (ELBO -118.7 against -80 with damping, -76.5 exact, on a two-chain example); the
+  default is now damped parallel updates.
+- Row selections of the M-steps are padded to few distinct sizes
+  (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
+  recompilation by JAX.

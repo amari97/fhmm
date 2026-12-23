@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from fhmm._numerics import flatten_params
+from fhmm.parametrizations import band_mask as package_band_mask
 from fhmm.parametrizations import (
     emission_monotone,
     emission_monotone_penalty,
@@ -261,3 +262,12 @@ def test_emission_patient_specific_intercept_requires_index() -> None:
     mu = (rng.normal(size=(6, P)), rng.normal(size=(P, C, K)))
     with pytest.raises(ValueError, match="index"):
         emission_simple(mu, None, P, C)
+
+
+def test_package_band_mask() -> None:
+    np.testing.assert_array_equal(
+        package_band_mask(3, 1), [[1, 1, 0], [1, 1, 1], [0, 1, 1]]
+    )
+    np.testing.assert_array_equal(package_band_mask(3, 0), np.eye(3))
+    with pytest.raises(ValueError, match="bandwidth"):
+        package_band_mask(3, -1)

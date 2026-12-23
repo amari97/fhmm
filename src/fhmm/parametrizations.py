@@ -25,7 +25,7 @@ from typing import Any
 import jax.numpy as jnp
 import numpy as np
 from jax import Array
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 from fhmm._numerics import softmax
 from fhmm.penalties import NonSmoothTerm, Penalty, SmoothTerm, l2
@@ -111,6 +111,20 @@ def initial_gamma_penalty(template: Params) -> Penalty:
 # --------------------------------------------------------------------------------------
 # Transition matrix
 # --------------------------------------------------------------------------------------
+
+
+def band_mask(n_states: int, bandwidth: int = 1) -> NDArray[np.float64]:
+    """Allowed transitions of a chain that moves by at most ``bandwidth`` states.
+
+    Returns:
+        Array of shape ``(K, K)``: entry ``[i, j]`` is 1 if ``|i - j| <= bandwidth``
+        and 0 otherwise.
+    """
+    if bandwidth < 0:
+        msg = f"`bandwidth` must be non-negative, got {bandwidth}."
+        raise ValueError(msg)
+    offset = np.abs(np.arange(n_states)[:, None] - np.arange(n_states)[None, :])
+    return (offset <= bandwidth).astype(np.float64)
 
 
 def transition_simple(
@@ -299,6 +313,7 @@ def emission_monotone_penalty(template: Params) -> Penalty:
 
 
 __all__ = [
+    "band_mask",
     "emission_monotone",
     "emission_monotone_penalty",
     "emission_simple",

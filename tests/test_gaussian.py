@@ -205,3 +205,44 @@ def test_rows_with_zero_weight_are_ignored() -> None:
     )
     for a, b in zip(emission.variable.param, other.variable.param, strict=True):
         np.testing.assert_allclose(a, b, rtol=1e-4, atol=1e-6)
+
+
+# ------------------------------------------------------- joint posterior (exact)
+
+
+def correlated_joint(n_chain: int) -> np.ndarray:
+    return rng.dirichlet(np.ones(K**n_chain), size=N).reshape(N, *[K] * n_chain)
+
+
+@pytest.mark.parametrize("n_chain", [1, 2, 3])
+def test_joint_objective_is_the_expectation_under_the_joint_posterior(
+    n_chain: int,
+) -> None:
+    emission, obs, _ = make(n_chain=n_chain)
+    joint = correlated_joint(n_chain)
+    expected = 0.0
+    for states in itertools.product(range(K), repeat=n_chain):
+        density = emission.variable.log_density(obs, np.tile(states, (N, 1)), None)
+        expected -= float((np.moveaxis(joint, 0, -1)[states] * density).sum())
+    assert emission.objective(obs, joint, joint=True) == pytest.approx(
+        expected / N, rel=1e-5
+    )
+
+
+def test_joint_objective_differs_from_the_marginal_one_for_correlated_chains() -> None:
+    emission, obs, _ = make()
+    joint = correlated_joint(C)
+    marginals = np.stack([joint.sum(axis=2), joint.sum(axis=1)], axis=1)
+    assert emission.objective(obs, joint, joint=True) != pytest.approx(
+        emission.objective(obs, marginals), rel=1e-4
+    )
+
+
+def test_joint_fit_reaches_the_weighted_least_squares_optimum() -> None:
+    emission, obs, _ = make(max_iter=300, tol=1e-12)
+    joint = correlated_joint(C)
+    before = emission.objective(obs, joint, joint=True)
+    emission.fit(obs, joint, joint=True, weight=rng.random(N) + 0.1)
+    assert emission.objective(obs, joint, joint=True) < before
+    with pytest.raises(ValueError, match="joint posterior must have shape"):
+        emission.fit(obs, joint[:, :2], joint=True)

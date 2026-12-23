@@ -19,8 +19,11 @@ from jax.scipy.linalg import solve_triangular
 from numpy.typing import ArrayLike, NDArray
 from scipy.linalg import solve_triangular as np_solve_triangular
 
-from fhmm.base_emission import BaseEmission, PenaltySpec, float64
+from fhmm._data import row_selection
+from fhmm._numerics import float64
+from fhmm.base_emission import BaseEmission, joint_predictor
 from fhmm.emission_variables import MultivariateNormal
+from fhmm.penalties import PenaltySpec
 
 
 def _expected_loss(
@@ -103,23 +106,41 @@ class GaussianEmission(BaseEmission):
         gamma: ArrayLike,
         index: ArrayLike | None,
         weight: ArrayLike | None,
+        *,
+        joint: bool = False,
     ) -> tuple[tuple[Any, ...], float]:
         y = self._check_obs(obs)
-        post = self._check_gamma(gamma, y.shape[0])
-        w = self._weights(weight, y.shape[0])
-        keep = w > 0
-        arrays = (
-            y[keep],
-            post[keep].reshape(int(keep.sum()), self.n_chain * self.n_states),
-            self._select_index(index, keep),
-            w[keep],
+        post = (
+            self._check_joint(gamma, y.shape[0])
+            if joint
+            else self._check_gamma(gamma, y.shape[0])
         )
-        return arrays, float(keep.sum())
+        rows, w, count = row_selection(weight, y.shape[0])
+        arrays = (
+            y[rows],
+            post[rows].reshape(len(rows), -1),
+            self._select_index(index, rows),
+            w,
+        )
+        return arrays, float(count)
 
     def _sum_loss(self, theta: Any, *arrays: Any) -> Any:
         y, gamma, index, w = arrays
         chol, eta = self.variable.reshape_to_linear_predictor(theta, index)
         return _expected_loss(chol, eta, gamma, y, w, self.n_chain, self.n_states)
+
+    def _sum_loss_joint(self, theta: Any, *arrays: Any) -> Any:
+        y, post, index, w = arrays
+        chol, eta = self.variable.reshape_to_linear_predictor(theta, index)
+        p = chol.shape[0]
+        joint = joint_predictor(eta, self.n_chain, self.n_states)  # (m, p, S)
+        diff = y[:, :, None] - joint  # (n, p, S)
+        flat = diff.transpose(1, 0, 2).reshape(p, -1)
+        z = solve_triangular(chol, flat, lower=True)
+        quad = (z**2).sum(axis=0).reshape(diff.shape[0], diff.shape[2])
+        log_det = 2 * jnp.sum(jnp.log(jnp.diag(chol)))
+        loss = (p * jnp.log(2 * jnp.pi) + log_det + quad) / 2  # (n, S)
+        return jnp.sum(w * jnp.sum(post * loss, axis=-1))
 
     def _flat(self) -> NDArray[np.float64]:
         return self.variable.flatten_param()
@@ -176,12 +197,7 @@ class GaussianEmission(BaseEmission):
         eta = self.variable.linear_predictor(
             None if index is None else np.asarray(index, dtype=int)
         )
-        eta = eta.reshape(eta.shape[0], p, self.n_chain, self.n_states)
-        joint = eta[:, :, 0, :]  # (n or 1, p, K^c)
-        for c in range(1, self.n_chain):
-            joint = (joint[..., :, None] + eta[:, :, None, c, :]).reshape(
-                *joint.shape[:2], -1
-            )
+        joint = joint_predictor(eta, self.n_chain, self.n_states)  # (n or 1, p, K^C)
         diff = y[:, :, None] - joint  # (n, p, S)
         n_joint = diff.shape[-1]
         flat = diff.transpose(1, 0, 2).reshape(p, -1)

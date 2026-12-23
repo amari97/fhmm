@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from numpy.typing import ArrayLike, NDArray
 
+from fhmm._data import row_selection
 from fhmm.base_emission import BaseEmission
 from fhmm.emission_variables import AdditiveMean
 from fhmm.parametrizations import emission_monotone, emission_simple
@@ -29,18 +30,20 @@ class LeastSquares(BaseEmission):
         gamma: ArrayLike,
         index: ArrayLike | None,
         weight: ArrayLike | None,
+        *,
+        joint: bool = False,
     ) -> tuple[tuple[Any, ...], float]:
+        assert not joint
         y = np.asarray(obs, dtype=float)
         post = self._check_gamma(gamma, y.shape[0])
-        w = self._weights(weight, y.shape[0])
-        keep = w > 0
+        rows, w, count = row_selection(weight, y.shape[0])
         arrays = (
-            y[keep],
-            post[keep].reshape(int(keep.sum()), C * K),
-            self._select_index(index, keep),
-            w[keep],
+            y[rows],
+            post[rows].reshape(len(rows), C * K),
+            self._select_index(index, rows),
+            w,
         )
-        return arrays, float(keep.sum())
+        return arrays, float(count)
 
     def _sum_loss(self, theta: Any, *arrays: Any) -> Any:
         y, gamma, index, w = arrays
@@ -120,7 +123,7 @@ def test_unknown_penalty_kind_is_rejected() -> None:
 
 
 def test_nonnegative_needs_one_entry_per_block() -> None:
-    with pytest.raises(ValueError, match="one entry per parameter block"):
+    with pytest.raises(ValueError, match="one flag per parameter block"):
         LeastSquares(simple_variable(), nonnegative=(True,))
 
 
@@ -174,12 +177,28 @@ def test_smooth_penalty_enters_the_objective() -> None:
 def test_rows_with_zero_weight_are_ignored() -> None:
     obs, gamma = data()
     weight = (np.arange(N) % 2).astype(float)
-    full = LeastSquares(simple_variable(), max_iter=10, tol=0.0)
+    full = LeastSquares(simple_variable(), max_iter=200, tol=0.0)
     full.fit(obs, gamma, weight=weight)
-    subset = LeastSquares(simple_variable(), max_iter=10, tol=0.0)
+    subset = LeastSquares(simple_variable(), max_iter=200, tol=0.0)
     subset.fit(obs[weight > 0], gamma[weight > 0])
-    for a, b in zip(full.variable.param, subset.variable.param, strict=True):
-        np.testing.assert_allclose(a, b, rtol=1e-5, atol=1e-6)
+    kept = weight > 0
+    assert full.objective(obs, gamma, weight=weight) == pytest.approx(
+        subset.objective(obs[kept], gamma[kept]), abs=1e-6
+    )
+
+
+def test_varying_row_selections_reuse_the_compiled_functions() -> None:
+    n = 1000
+    states = rng.integers(0, K, size=n)
+    gamma = np.eye(K)[states][:, None, :]
+    obs = states[:, None] * np.array([1.0, -2.0]) + rng.normal(size=(n, P))
+    emission = LeastSquares(simple_variable(), max_iter=2, tol=0.0)
+    for n_kept in range(500, 600, 10):  # 10 different numbers of selected rows
+        weight = np.zeros(n)
+        weight[:n_kept] = 1.0
+        emission.fit(obs, gamma, weight=weight)
+    objective: Any = emission._functions()[0]  # noqa: SLF001
+    assert 0 < objective._cache_size() <= 3  # noqa: SLF001
 
 
 def test_patient_specific_intercepts_are_fitted() -> None:
@@ -307,3 +326,15 @@ def test_the_global_jax_precision_is_not_changed() -> None:
     emission.objective(obs, gamma)
     assert not jax.config.jax_enable_x64
     assert jnp.asarray(1.0).dtype == jnp.float32
+
+
+def test_weights_must_match_the_observations() -> None:
+    with pytest.raises(ValueError, match="`weight` has"):
+        LeastSquares._weights(np.ones(3), 5)  # noqa: SLF001
+    assert LeastSquares._weights(None, 4).shape == (4,)  # noqa: SLF001
+
+
+def test_emissions_without_exact_inference_say_so() -> None:
+    emission = LeastSquares(simple_variable())
+    with pytest.raises(NotImplementedError, match="exact inference"):
+        emission._sum_loss_joint(emission._flat())  # noqa: SLF001

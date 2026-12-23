@@ -148,6 +148,14 @@ class ConditionalCategorical(ParametrizedVariable):
         )
 
     @property
+    def hyper_version(self) -> int:
+        """Counter incremented whenever the hyper-parameters are reassigned.
+
+        Functions compiled from `func` must be rebuilt when it changes.
+        """
+        return self._hyper_version
+
+    @property
     def hyper_param(self) -> dict[str, Any]:
         """Fixed keyword arguments of ``func`` (a transition ``mask``, ...).
 
@@ -160,6 +168,7 @@ class ConditionalCategorical(ParametrizedVariable):
     def hyper_param(self, value: dict[str, Any]) -> None:
         self._hyper_param = dict(value)
         self._version += 1
+        self._hyper_version = getattr(self, "_hyper_version", 0) + 1
         bound = partial(self.func, **self._hyper_param)
         single = jax.jit(bound)
         self._single = single

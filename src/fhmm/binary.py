@@ -34,8 +34,11 @@ from jax.nn import softplus
 from jax.scipy.special import expit
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm.base_emission import BaseEmission, PenaltySpec, float64
+from fhmm._data import row_selection
+from fhmm._numerics import float64
+from fhmm.base_emission import BaseEmission, joint_predictor
 from fhmm.emission_variables import ParametricBernoulli
+from fhmm.penalties import PenaltySpec
 
 Approximation = Literal["tanh", "taylor", "exact"]
 _APPROXIMATIONS: tuple[str, ...] = get_args(Approximation)
@@ -201,21 +204,26 @@ class BinaryEmission(BaseEmission):
         gamma: ArrayLike,
         index: ArrayLike | None,
         weight: ArrayLike | None,
+        *,
+        joint: bool = False,
     ) -> tuple[tuple[Any, ...], float]:
         y, mask = self._split(obs)
         n_rows = y.shape[0]
-        post = self._check_gamma(gamma, n_rows)
-        w = self._weights(weight, n_rows)
-        keep = w > 0
-        y, mask, post, w = y[keep], mask[keep], post[keep], w[keep]
-        selected = self._select_index(index, keep)
-        flat = post.reshape(post.shape[0], self.n_chain * self.n_states)
+        post = (
+            self._check_joint(gamma, n_rows)
+            if joint
+            else self._check_gamma(gamma, n_rows)
+        )
+        rows, w, count = row_selection(weight, n_rows)
+        y, mask, post = y[rows], mask[rows], post[rows]
+        selected = self._select_index(index, rows)
+        flat = post.reshape(post.shape[0], -1)
         xi = None
-        if self._approximation == "tanh":
+        if self._approximation == "tanh" and not joint:
             eta = self.variable.linear_predictor(selected)
             xi = np.asarray(self._xi(eta, flat))
         arrays = (y, mask, flat, selected, w, self.variable.class_weight, xi)
-        return arrays, float(mask.sum())
+        return arrays, float(mask[:count].sum())
 
     def _sum_loss(self, theta: Any, *arrays: Any) -> Any:
         y, mask, gamma, index, w, class_weight, xi = arrays
@@ -232,6 +240,19 @@ class BinaryEmission(BaseEmission):
             self.n_chain,
             self.n_states,
         )
+
+    def _sum_loss_joint(self, theta: Any, *arrays: Any) -> Any:
+        y, mask, post, index, w, class_weight, _ = arrays
+        eta = self.variable.reshape_to_linear_predictor(theta, index)
+        joint = joint_predictor(eta, self.n_chain, self.n_states)  # (m, p, S)
+        output_weight, positive = class_weight[0], class_weight[1]  # (1, p)
+        yy = y[:, :, None]
+        terms = output_weight[:, :, None] * (
+            yy * positive[:, :, None] * joint
+            - softplus(joint) * (positive[:, :, None] * yy + 1 - yy)
+        )
+        loglik = (terms * mask[:, :, None]).sum(axis=1)  # (n, S)
+        return -jnp.sum(w * jnp.sum(post * loglik, axis=-1))
 
     def _flat(self) -> NDArray[np.float64]:
         return self.variable.flatten_param()
@@ -296,12 +317,7 @@ class BinaryEmission(BaseEmission):
         eta = self.variable.linear_predictor(
             None if index is None else np.asarray(index, dtype=int)
         )
-        eta = eta.reshape(eta.shape[0], self.dimension, self.n_chain, self.n_states)
-        joint = eta[:, :, 0, :]  # (n or 1, p, K^c)
-        for c in range(1, self.n_chain):
-            joint = (joint[..., :, None] + eta[:, :, None, c, :]).reshape(
-                *joint.shape[:2], -1
-            )
+        joint = joint_predictor(eta, self.n_chain, self.n_states)  # (n or 1, p, K^C)
         output_weight, positive = (
             self.variable.class_weight[0],
             self.variable.class_weight[1],

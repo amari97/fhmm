@@ -1,5 +1,8 @@
 """Minibatch subsampling of observations."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -33,3 +36,47 @@ def subsample_weights(
     )
     weights = (selected * scaling).astype(np.float64)
     return weights if p is None else weights * p
+
+
+@dataclass(frozen=True)
+class Subsampling:
+    """Minibatch subsampling of the observations in the M-step.
+
+    Attributes:
+        batch_size: Number of observations drawn at each iteration.
+        probability: Optional function of the data, ``(N, p)``, returning the sampling
+            probability of each observation (summing to one), for example
+            `event_probability`. Uniform by default.
+    """
+
+    batch_size: int
+    probability: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = None
+
+    def draw(
+        self, data: NDArray[np.float64], rng: np.random.Generator
+    ) -> NDArray[np.float64]:
+        """Weights of the observations of one minibatch, see `subsample_weights`."""
+        n_data = data.shape[0]
+        if not 0 < self.batch_size <= n_data:
+            msg = f"`batch_size` must be in [1, {n_data}], got {self.batch_size}."
+            raise ValueError(msg)
+        prob = None if self.probability is None else self.probability(data)
+        return subsample_weights(
+            n_data, self.batch_size, n_data / self.batch_size, rng, prob
+        )
+
+
+def event_probability(
+    columns: slice,
+) -> Callable[[NDArray[np.float64]], NDArray[np.float64]]:
+    """Sampling probability that favors the observations with many events.
+
+    The probability of an observation is proportional to one plus the number of
+    ones among the given binary ``columns``.
+    """
+
+    def probability(data: NDArray[np.float64]) -> NDArray[np.float64]:
+        counts = np.nansum(data[:, columns], axis=1)
+        return (counts + 1) / (counts.sum() + len(counts))
+
+    return probability

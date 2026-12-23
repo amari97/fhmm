@@ -85,6 +85,16 @@ class Sequences:
             covariates_transition=self.covariates_transition,
         )
 
+    def covariates_after_first(self) -> dict[str, NDArray[Any]]:
+        """``{"covariates", "index"}`` of all the rows after the first time step."""
+        return handle_covariates(
+            "all-1",
+            self.split_time,
+            self.sequence_index,
+            covariates_initial=self.covariates_initial,
+            covariates_transition=self.covariates_transition,
+        )
+
     def continues(self, t: int) -> NDArray[np.bool_]:
         """For each row of time ``t - 1``, whether its sequence is observed at ``t``."""
         previous = self.sequence_index[self.rows(t - 1)]

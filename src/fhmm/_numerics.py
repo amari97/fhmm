@@ -8,7 +8,7 @@ Conventions
 """
 
 from collections.abc import Callable, Sequence
-from functools import partial
+from functools import partial, wraps
 from typing import Any
 
 import jax
@@ -206,3 +206,42 @@ def flatten_params(params: ArrayLike | Sequence[ArrayLike]) -> NDArray[Any]:
     if isinstance(params, np.ndarray | jax.Array):
         return np.asarray(params).ravel()
     return np.concatenate([np.asarray(p).ravel() for p in params])  # type: ignore[union-attr]
+
+
+def float64[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+    """Run ``func`` with JAX in double precision, without changing the global setting.
+
+    Single precision is too coarse for the line searches of the M-steps, which compare
+    values of the objective that differ by less than its rounding error near the
+    optimum.
+    """
+
+    @wraps(func)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        with jax.enable_x64(True):
+            return func(*args, **kwargs)
+
+    return wrapper
+
+
+def flag_mask(
+    blocks: Sequence[ArrayLike], flags: Sequence[bool | ArrayLike]
+) -> NDArray[np.bool_]:
+    """Boolean mask over the flat vector of ``blocks`` from one flag per block.
+
+    Args:
+        blocks: Parameter arrays; they define the shape of each block.
+        flags: One entry per block: a bool for the whole block, or a boolean array
+            broadcastable to the block.
+    """
+    if len(flags) != len(blocks):
+        msg = (
+            f"Expected one flag per parameter block ({len(blocks)}), got {len(flags)}."
+        )
+        raise ValueError(msg)
+    return np.concatenate(
+        [
+            np.broadcast_to(np.asarray(flag, dtype=bool), np.shape(block)).ravel()
+            for flag, block in zip(flags, blocks, strict=True)
+        ]
+    )

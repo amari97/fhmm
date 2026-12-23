@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence, Sized
 from typing import Any
 
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import ArrayLike, NDArray
 
 
 def lengths(data: Iterable[Sized]) -> list[int]:
@@ -141,3 +141,47 @@ def _check_lengths(seq_lengths: NDArray[np.int64], max_time: int) -> None:
     if seq_lengths.size and seq_lengths.max() > max_time:
         msg = f"A sequence has {seq_lengths.max()} time steps, more than {max_time=}."
         raise ValueError(msg)
+
+
+def row_selection(
+    weight: ArrayLike | None, n_rows: int
+) -> tuple[NDArray[np.int64], NDArray[np.float64], int]:
+    """Select the rows with positive weight, padded to a few distinct sizes.
+
+    Compiled functions are specialized to the shape of their inputs. The number of rows
+    with positive weight changes at every iteration when observations are subsampled or
+    hidden, so the selection is padded with zero-weight rows. If at least half of the
+    rows are selected, all the rows are kept (one shape, zero weights outside the
+    selection); otherwise the size is rounded up in steps of at most 1/8 of the size,
+    which keeps the number of compilations small and wastes at most one eighth of the
+    work.
+
+    Args:
+        weight: Weight of each row (``None`` for ones).
+        n_rows: Number of rows.
+
+    Returns:
+        ``(rows, weights, count)``: indices of the selected rows followed by padding
+        (copies of row 0), the weights (zero for the padding) and the number of rows
+        with positive weight.
+    """
+    w = (
+        np.ones(n_rows)
+        if weight is None
+        else np.asarray(weight, dtype=np.float64).reshape(-1)
+    )
+    if w.shape[0] != n_rows:
+        msg = f"`weight` has {w.shape[0]} entries for {n_rows} observations."
+        raise ValueError(msg)
+    real = np.flatnonzero(w > 0)
+    count = int(real.size)
+    if count == 0:
+        size = 0
+    elif 2 * count >= n_rows:
+        size = n_rows  # one shape: cheaper than many compilations
+    else:
+        step = max(1, 1 << max(count.bit_length() - 4, 0))
+        size = min(-(-count // step) * step, n_rows)
+    rows = np.concatenate([real, np.zeros(size - count, dtype=np.int64)])
+    weights = np.concatenate([w[real], np.zeros(size - count)])
+    return rows, weights, count

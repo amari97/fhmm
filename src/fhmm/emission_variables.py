@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from functools import partial
 from typing import Any
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -78,6 +79,8 @@ class AdditiveMean(ParametrizedVariable):
     def hyper_param(self, value: dict[str, Any]) -> None:
         self._hyper_param = dict(value)
         self.mean_func = partial(self._raw_mean_func, **self._hyper_param)
+        # Compiled here, so that the cache cannot outlive a change of hyper-parameters.
+        self._jit_predictor = jax.jit(self.build_linear_predictor)
         self._hyper_version = getattr(self, "_hyper_version", 0) + 1
         if hasattr(self, "_version"):
             self._version += 1
@@ -126,7 +129,7 @@ class AdditiveMean(ParametrizedVariable):
 
     def linear_predictor(self, index: ArrayLike | None) -> NDArray[Any]:
         """Linear predictor of the current parameters, shape ``(n or 1, p, C*K)``."""
-        return np.asarray(self.build_linear_predictor(self._param, index))
+        return np.asarray(self._jit_predictor(self._param, index))
 
     @property
     def intercept(self) -> NDArray[Any]:
@@ -167,6 +170,15 @@ class AdditiveMean(ParametrizedVariable):
     def mean(self, condition: ArrayLike, index: ArrayLike | None) -> NDArray[Any]:
         """Mean of the observations given the hidden states, shape ``(n, p)``."""
         return np.asarray(self.link_func(self.summed_predictor(condition, index)))
+
+    def sample(
+        self,
+        rng: np.random.Generator | np.random.RandomState,
+        condition: ArrayLike,
+        index: ArrayLike | None,
+    ) -> NDArray[Any]:
+        """Draw observations given the hidden states, shape ``(n, p)``."""
+        raise NotImplementedError  # pragma: no cover
 
 
 def _sigmoid(x: Any) -> Any:

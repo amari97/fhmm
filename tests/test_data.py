@@ -7,6 +7,7 @@ from fhmm._data import (
     hidden_state_index,
     lengths,
     reshape_data,
+    row_selection,
     time_mask,
 )
 
@@ -100,3 +101,32 @@ def test_handle_covariates_transition_defaults_to_zeros() -> None:
 def test_handle_covariates_rejects_unknown_string() -> None:
     with pytest.raises(ValueError, match="all-1"):
         handle_covariates("all", SPLIT, ENUM)
+
+
+def test_row_selection_pads_to_few_sizes() -> None:
+    sizes = set()
+    for kept in range(1, 1000):
+        weight = np.zeros(1000)
+        weight[:kept] = 2.0
+        rows, weights, count = row_selection(weight, 1000)
+        assert count == kept
+        np.testing.assert_array_equal(rows[:kept], np.arange(kept))
+        np.testing.assert_array_equal(weights[:kept], 2.0)
+        assert np.all(weights[kept:] == 0)
+        assert np.all(rows[kept:] == 0)
+        assert (
+            len(rows) == 1000
+            if 2 * kept >= 1000
+            else kept <= len(rows) <= kept * 9 / 8 + 1
+        )
+        sizes.add(len(rows))
+    assert len(sizes) < 100  # instead of 999 different shapes
+
+
+def test_row_selection_without_padding_when_nothing_or_everything_is_selected() -> None:
+    rows, weights, count = row_selection(None, 5)
+    assert (list(rows), list(weights), count) == ([0, 1, 2, 3, 4], [1.0] * 5, 5)
+    rows, weights, count = row_selection(np.zeros(4), 4)
+    assert (len(rows), len(weights), count) == (0, 0, 0)
+    with pytest.raises(ValueError, match="`weight` has"):
+        row_selection(np.ones(3), 4)

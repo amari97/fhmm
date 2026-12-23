@@ -323,3 +323,59 @@ def test_switching_the_approximation_changes_the_compiled_objective() -> None:
     tanh = emission.objective(obs, gamma)
     emission.approximation = "taylor"
     assert emission.objective(obs, gamma) != pytest.approx(tanh, rel=1e-6)
+
+
+# ------------------------------------------------------- joint posterior (exact)
+
+
+def correlated_joint(n_chain: int) -> np.ndarray:
+    return rng.dirichlet(np.ones(K**n_chain), size=N).reshape(N, *[K] * n_chain)
+
+
+@pytest.mark.parametrize("approximation", APPROXIMATIONS)
+@pytest.mark.parametrize("n_chain", [1, 2, 3])
+def test_joint_objective_is_the_expectation_under_the_joint_posterior(
+    n_chain: int, approximation: str
+) -> None:
+    emission, obs, _ = make(n_chain=n_chain, approximation=approximation)
+    joint = correlated_joint(n_chain)
+    expected = 0.0
+    for states in itertools.product(range(K), repeat=n_chain):
+        condition = np.tile(states, (N, 1))
+        density = emission.variable.log_density(obs, condition, None)
+        expected -= float((np.moveaxis(joint, 0, -1)[states] * density).sum())
+    value = emission.objective(obs, joint, joint=True)
+    assert value == pytest.approx(expected / obs.size, rel=1e-4)
+
+
+def test_joint_objective_reduces_to_the_marginal_one_for_independent_chains() -> None:
+    emission, obs, gamma = make(approximation="exact")
+    joint = np.einsum("nj,nk->njk", gamma[:, 0], gamma[:, 1])
+    assert emission.objective(obs, joint, joint=True) == pytest.approx(
+        emission.objective(obs, gamma), rel=1e-6
+    )
+
+
+def test_joint_weights_patients_and_missing_values() -> None:
+    emission, obs, _ = make(intercepts=4)
+    obs[2, 1] = np.nan
+    index = rng.integers(0, 4, size=N)
+    weight = rng.random(N) * (rng.random(N) > 0.3)
+    joint = correlated_joint(C)
+    expected = 0.0
+    for states in itertools.product(range(K), repeat=C):
+        density = emission.variable.log_density(obs, np.tile(states, (N, 1)), index)
+        expected -= float((weight * np.moveaxis(joint, 0, -1)[states] * density).sum())
+    n = float(np.sum(~np.isnan(obs[weight > 0])))
+    value = emission.objective(obs, joint, index=index, weight=weight, joint=True, n=n)
+    assert value == pytest.approx(expected / n, rel=1e-4)
+
+
+def test_joint_fit_decreases_the_objective_and_checks_shapes() -> None:
+    emission, obs, _ = make(nonnegative=(False, True))
+    joint = correlated_joint(C)
+    before = emission.objective(obs, joint, joint=True)
+    emission.fit(obs, joint, joint=True)
+    assert emission.objective(obs, joint, joint=True) < before
+    with pytest.raises(ValueError, match="joint posterior must have shape"):
+        emission.objective(obs, joint[:, :, :2], joint=True)

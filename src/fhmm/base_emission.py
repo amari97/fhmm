@@ -34,7 +34,7 @@ operator; ``smooth`` is the smooth part of the `fhmm.penalties.Penalty`.
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
-from functools import partial, wraps
+from functools import partial
 from typing import Any
 
 import jax
@@ -42,31 +42,29 @@ import jax.numpy as jnp
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from fhmm._numerics import hvp
+from fhmm._numerics import flag_mask, float64, hvp
 from fhmm.emission_variables import AdditiveMean
-from fhmm.penalties import Penalty
+from fhmm.penalties import PenaltySpec
 from fhmm.solvers import ProximalGradient, group_soft_threshold
-
-PenaltySpec = Penalty | Callable[[tuple[NDArray[np.float64], ...]], Penalty]
-"""A penalty, or a function building it from the parameters of the variable."""
 
 _PROX_KINDS = ("glasso",)
 
 
-def float64[**P, R](func: Callable[P, R]) -> Callable[P, R]:
-    """Run ``func`` with JAX in double precision, without changing the global setting.
+def joint_predictor(eta: Any, n_chain: int, n_states: int) -> Any:
+    """Linear predictor of every joint hidden state.
 
-    Single precision is too coarse for the line search of the M-step, which compares
-    values of the objective that differ by less than its rounding error near the
-    optimum.
+    Args:
+        eta: Linear predictor of each chain and state, ``(m, p, C * K)``.
+
+    Returns:
+        Array ``(m, p, K ** C)``; the joint state is ordered like the axes of
+        ``(K, ..., K)`` (the last chain varies fastest).
     """
-
-    @wraps(func)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-        with jax.enable_x64(True):
-            return func(*args, **kwargs)
-
-    return wrapper
+    eta = eta.reshape(*eta.shape[:2], n_chain, n_states)
+    out = eta[:, :, 0, :]
+    for c in range(1, n_chain):
+        out = (out[..., :, None] + eta[:, :, None, c, :]).reshape(*out.shape[:2], -1)
+    return out
 
 
 class BaseEmission(ABC):
@@ -137,7 +135,7 @@ class BaseEmission(ABC):
             warm_momentum=warm_momentum,
         )
         self._compiled_key: Any = None
-        self._compiled_fns: tuple[Callable[..., Any], ...] | None = None
+        self._compiled_fns: dict[bool, tuple[Callable[..., Any], ...]] = {}
 
     # ------------------------------------------------------------- information
 
@@ -224,8 +222,13 @@ class BaseEmission(ABC):
         gamma: ArrayLike,
         index: ArrayLike | None,
         weight: ArrayLike | None,
+        *,
+        joint: bool = False,
     ) -> tuple[tuple[Any, ...], float]:
         """Arrays for `_sum_loss`, restricted to the rows with positive weight.
+
+        If ``joint``, ``gamma`` is the joint posterior of the chains,
+        ``(N, K, ..., K)``, and the arrays are those of `_sum_loss_joint`.
 
         Returns:
             ``(arrays, count)``, ``count`` being the default normalization ``n``.
@@ -238,6 +241,15 @@ class BaseEmission(ABC):
         Pure JAX function of the flat parameter vector; ``arrays`` is the output of
         `_prepare`.
         """
+
+    def _sum_loss_joint(self, theta: Any, *arrays: Any) -> Any:
+        """Like `_sum_loss`, with the expectation under a joint posterior of the chains.
+
+        ``arrays`` is the output of `_prepare` with ``joint=True``. Emissions that
+        support exact inference override it.
+        """
+        msg = f"{type(self).__name__} does not support exact inference."
+        raise NotImplementedError(msg)
 
     def _cache_key(self) -> Any:
         """Changes whenever the compiled functions must be rebuilt."""
@@ -255,6 +267,15 @@ class BaseEmission(ABC):
             raise ValueError(msg)
         return out
 
+    def _check_joint(self, joint: ArrayLike, n_rows: int) -> NDArray[np.float64]:
+        """Joint posterior ``(N, K, ..., K)`` as an ``(N, K ** C)`` array."""
+        out = np.asarray(joint, dtype=np.float64)
+        expected = (n_rows, *[self.n_states] * self.n_chain)
+        if out.shape != expected:
+            msg = f"The joint posterior must have shape {expected}, got {out.shape}."
+            raise ValueError(msg)
+        return out.reshape(n_rows, -1)
+
     def _check_gamma(self, gamma: ArrayLike, n_rows: int) -> NDArray[np.float64]:
         out = np.asarray(gamma, dtype=np.float64)
         expected = (n_rows, self.n_chain, self.n_states)
@@ -264,8 +285,8 @@ class BaseEmission(ABC):
         return out
 
     @staticmethod
-    def _select_index(index: ArrayLike | None, keep: NDArray[np.bool_]) -> Any:
-        return None if index is None else np.asarray(index, dtype=int)[keep]
+    def _select_index(index: ArrayLike | None, rows: NDArray[np.int64]) -> Any:
+        return None if index is None else np.asarray(index, dtype=int)[rows]
 
     # ---------------------------------------------------------- penalties
 
@@ -274,18 +295,7 @@ class BaseEmission(ABC):
     ) -> tuple[NDArray[np.float64] | None, NDArray[np.float64] | None]:
         if nonnegative is None:
             return None, None
-        blocks = self.variable.param
-        if len(nonnegative) != len(blocks):
-            msg = (
-                f"`nonnegative` needs one entry per parameter block "
-                f"({len(blocks)}), got {len(nonnegative)}."
-            )
-            raise ValueError(msg)
-        flags = [
-            np.broadcast_to(np.asarray(flag, dtype=bool), block.shape).ravel()
-            for flag, block in zip(nonnegative, blocks, strict=True)
-        ]
-        constrained = self._pad(np.concatenate(flags))
+        constrained = self._pad(flag_mask(self.variable.param, nonnegative))
         lower = np.where(constrained, 0.0, -np.inf)
         upper = np.where(constrained, max_value, np.inf)
         return lower, upper
@@ -326,24 +336,25 @@ class BaseEmission(ABC):
 
     # ---------------------------------------------------------- compiled
 
-    def _functions(self) -> tuple[Callable[..., Any], ...]:
+    def _functions(self, joint: bool = False) -> tuple[Callable[..., Any], ...]:
         """Compiled objective, gradient and Hessian-vector product."""
         key = self._cache_key()
-        if self._compiled_fns is None or key != self._compiled_key:
+        if key != self._compiled_key:
+            self._compiled_fns = {}
+            self._compiled_key = key
+        if joint not in self._compiled_fns:
+            loss = self._sum_loss_joint if joint else self._sum_loss
 
             def total(theta: Any, lmbda_l2: Any, n: Any, *arrays: Any) -> Any:
-                return self._sum_loss(theta, *arrays) / n + lmbda_l2 * self._smooth(
-                    theta
-                )
+                return loss(theta, *arrays) / n + lmbda_l2 * self._smooth(theta)
 
             gradient = jax.grad(total)
-            self._compiled_fns = (
+            self._compiled_fns[joint] = (
                 jax.jit(total),
                 jax.jit(gradient),
                 jax.jit(partial(hvp, gradient)),
             )
-            self._compiled_key = key
-        return self._compiled_fns
+        return self._compiled_fns[joint]
 
     # ------------------------------------------------------------ public
 
@@ -356,6 +367,7 @@ class BaseEmission(ABC):
         index: ArrayLike | None = None,
         weight: ArrayLike | None = None,
         n: float | None = None,
+        joint: bool = False,
     ) -> float:
         """Smooth objective at the current parameters: minus the ELBO term.
 
@@ -372,9 +384,12 @@ class BaseEmission(ABC):
             n: Normalization; by default the number of weighted observations (a
                 number of observed entries for binary outputs, of rows for Gaussian
                 outputs).
+            joint: ``gamma`` is the joint posterior of the chains, ``(N, K, ..., K)``
+                (exact inference). The expectation is then exact, whatever the
+                approximation of the emission.
         """
-        arrays, count = self._prepare(obs, gamma, index, weight)
-        value = self._functions()[0](
+        arrays, count = self._prepare(obs, gamma, index, weight, joint=joint)
+        value = self._functions(joint)[0](
             self._flat(), self.lmbda_l2, count if n is None else n, *arrays
         )
         return float(value)
@@ -387,6 +402,7 @@ class BaseEmission(ABC):
         *,
         index: ArrayLike | None = None,
         weight: ArrayLike | None = None,
+        joint: bool = False,
     ) -> int:
         """M-step: update the parameters to decrease the penalized objective.
 
@@ -396,11 +412,11 @@ class BaseEmission(ABC):
         Returns:
             The number of proximal gradient iterations performed.
         """
-        arrays, count = self._prepare(obs, gamma, index, weight)
+        arrays, count = self._prepare(obs, gamma, index, weight, joint=joint)
         if count <= 0:
             msg = "There is no observation with positive weight to fit."
             raise ValueError(msg)
-        value, gradient, product = self._functions()
+        value, gradient, product = self._functions(joint)
         lmbda_l2 = self.lmbda_l2
 
         def objective(x: NDArray[np.float64]) -> float:

@@ -172,3 +172,7 @@ class Penalty:
     def nonsmooth(self) -> list[NonSmoothBlock]:
         """Non-smooth terms, one entry per penalized block."""
         return self._nonsmooth
+
+
+PenaltySpec = Penalty | Callable[[tuple[NDArray[np.float64], ...]], Penalty]
+"""A penalty, or a function building it from the parameters of a variable."""

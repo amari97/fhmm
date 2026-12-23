@@ -1,6 +1,7 @@
 import numpy as np
+import pytest
 
-from fhmm._subsampling import subsample_weights
+from fhmm._subsampling import Subsampling, event_probability, subsample_weights
 
 
 def test_uniform_weights() -> None:
@@ -24,3 +25,23 @@ def test_reproducible_with_seed() -> None:
     a = subsample_weights(50, 10, 1.0, np.random.default_rng(7))
     b = subsample_weights(50, 10, 1.0, np.random.default_rng(7))
     np.testing.assert_array_equal(a, b)
+
+
+def test_subsampling_class_draws_weights() -> None:
+    data = np.zeros((20, 2))
+    weights = Subsampling(batch_size=5).draw(data, np.random.default_rng(0))
+    assert weights.shape == (20,)
+    assert (weights > 0).sum() == 5
+    with pytest.raises(ValueError, match="batch_size"):
+        Subsampling(batch_size=50).draw(data, np.random.default_rng(0))
+
+
+def test_event_probability_favors_events() -> None:
+    data = np.array([[0.0, 5], [1.0, 5], [np.nan, 5], [1.0, 5]])
+    prob = event_probability(slice(0, 1))(data)
+    assert prob.sum() == pytest.approx(1.0)
+    assert prob[1] > prob[0]
+    weights = Subsampling(2, event_probability(slice(0, 1))).draw(
+        data, np.random.default_rng(0)
+    )
+    assert (weights > 0).sum() <= 2
