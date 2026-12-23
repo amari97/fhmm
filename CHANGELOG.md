@@ -11,3 +11,5 @@ All notable changes are documented here. The format follows
 - Internal numerics (`normalize_prob`, `softmax`, Kronecker-structured products,
   Hessian-vector products), sequence-data helpers and minibatch subsampling, ported
   from the research code.
+- `fhmm.penalties`: one `Penalty` class (smooth L2 terms and non-smooth proximal terms
+  on parameter blocks), replacing the three preset-based classes of the research code.

@@ -201,3 +201,13 @@ def is_pos_def(A: NDArray[Any]) -> bool:
     except np.linalg.LinAlgError:
         return False
     return True
+
+
+def flatten_params(params: ArrayLike | Sequence[ArrayLike]) -> NDArray[Any]:
+    """Concatenate the flattened blocks of a parameter tuple into one 1-D array.
+
+    A single array is simply flattened.
+    """
+    if isinstance(params, np.ndarray | jax.Array):
+        return np.asarray(params).ravel()
+    return np.concatenate([np.asarray(p).ravel() for p in params])  # type: ignore[union-attr]
