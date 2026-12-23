@@ -19,7 +19,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 # Runtime dependencies are added with `uv add` only when imported code needs them.
-dependencies = []
+dependencies = [
+    "jax>=0.12.2",
+    "numpy>=2.5.5",
+]
 
 [dependency-groups]
 dev = [
