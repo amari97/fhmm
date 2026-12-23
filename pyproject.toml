@@ -50,6 +50,11 @@ dev = [
     "scipy-stubs>=1.18.1.2",
     "sqlalchemy>=2.1.10",
 ]
+docs = [
+    "markdown-exec>=1.15.0",
+    "mkdocs-material>=9.8.3",
+    "mkdocstrings[python]>=1.0.8",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]

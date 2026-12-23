@@ -109,6 +109,10 @@ All notable changes are documented here. The format follows
   in `fhmm.inference`, the solvers, M-steps and fitting loops in `fhmm.optimization`,
   and the helpers in `fhmm.utils`. `FHMM`, `FMM` are exported by `fhmm`. The tests mirror
   this layout. Earlier entries below use the previous module names.
+- Documentation site (MkDocs Material, built with `uv run mkdocs build --strict` and
+  deployed to GitHub Pages by `.github/workflows/docs.yml`): method, an executed
+  tutorial on simulated data, a customization guide, speed benchmarks and the API
+  reference. The README now explains the method and shows the model diagram.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.

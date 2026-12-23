@@ -442,7 +442,9 @@ class FHMM:
         the reconstruction and the forecasts.
 
         Args:
-            data, covariates_initial, covariates_transition: As in `fit`.
+            data: Sequences to infer on, as in `fit`.
+            covariates_initial: As in `fit`.
+            covariates_transition: As in `fit`.
             vi_max_iter: Maximum number of variational iterations (the posterior is
                 started from scratch); ignored with exact inference.
         """
