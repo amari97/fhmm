@@ -245,3 +245,15 @@ def flag_mask(
             for flag, block in zip(flags, blocks, strict=True)
         ]
     )
+
+
+def sample_categorical(rng: np.random.Generator, probs: ArrayLike) -> NDArray[np.int64]:
+    """Draw from categorical distributions along the last axis of ``probs``.
+
+    Rows need not be normalized exactly; the draw is made against their cumulative sum.
+    """
+    p = np.asarray(probs, dtype=np.float64)
+    cum = p.cumsum(axis=-1)
+    u = rng.random((*p.shape[:-1], 1)) * cum[..., -1:]
+    drawn: NDArray[np.int64] = np.minimum((u > cum).sum(axis=-1), p.shape[-1] - 1)
+    return drawn.astype(np.int64)

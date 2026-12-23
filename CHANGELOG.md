@@ -72,6 +72,14 @@ All notable changes are documented here. The format follows
   undamped parallel updates of the chains oscillate and stall far from the optimum
   (ELBO -118.7 against -80 with damping, -76.5 exact, on a two-chain example); the
   default is now damped parallel updates.
+- `emission_monotone` reads increments as an increase/decrease pair only if they
+  have shape `(2, p, C, K-1)`; with two outputs, free increments of shape `(p, C, K-1)`
+  were previously misread as a pair.
+- `FHMM.infer` and `fhmm.prediction.Inference`: posterior of the hidden states of some
+  sequences with `smoothing`, `filtering` (the forward messages `alpha`), `reconstruct`,
+  `forecast` (state probabilities and expected observations after the end of each
+  sequence, with future transition covariates) and `simulate`. Expectations use the
+  joint posterior in exact mode and the product of the chains' marginals otherwise.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.

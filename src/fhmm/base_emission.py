@@ -288,6 +288,33 @@ class BaseEmission(ABC):
     def _select_index(index: ArrayLike | None, rows: NDArray[np.int64]) -> Any:
         return None if index is None else np.asarray(index, dtype=int)[rows]
 
+    def expected_mean(
+        self, joint: ArrayLike, *, index: ArrayLike | None = None
+    ) -> NDArray[np.float64]:
+        """Mean of the observations under a distribution of the joint hidden state.
+
+        Args:
+            joint: Distribution of the joint state, ``(N, K, ..., K)`` (``C`` axes).
+            index: Patient of each observation, ``(N,)``.
+
+        Returns:
+            Array ``(N, p)``.
+        """
+        weights = self._check_joint(joint, np.shape(joint)[0])
+        eta = self.variable.linear_predictor(
+            None if index is None else np.asarray(index, dtype=int)
+        )
+        mean = np.asarray(
+            self.variable.link_func(joint_predictor(eta, self.n_chain, self.n_states))
+        )  # (n or 1, p, S)
+        return np.asarray(
+            np.einsum(
+                "npk,nk->np",
+                np.broadcast_to(mean, (weights.shape[0], *mean.shape[1:])),
+                weights,
+            )
+        )
+
     # ---------------------------------------------------------- penalties
 
     def _bounds(

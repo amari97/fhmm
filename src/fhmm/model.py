@@ -29,6 +29,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from fhmm._data import lengths, reshape_data
+from fhmm._numerics import sample_categorical
 from fhmm._subsampling import Subsampling
 from fhmm.base_emission import BaseEmission
 from fhmm.convergence import Combined, Monitor, RelativeDiff, Threshold
@@ -38,6 +39,7 @@ from fhmm.hidden import CategoricalMStep
 from fhmm.latent import LatentPosterior
 from fhmm.learning import Callback, Score, fit_em, fit_vi
 from fhmm.penalties import PenaltySpec
+from fhmm.prediction import Inference
 from fhmm.time_sampling import AllTimes, TimeSampler
 
 logger = logging.getLogger(__name__)
@@ -349,21 +351,16 @@ class FHMM:
         states = np.zeros((n, horizon, self.n_chain), dtype=np.int64)
         chains = np.arange(self.n_chain)
 
-        def draw(probs: NDArray[np.float64]) -> NDArray[np.int64]:
-            cum = probs.cumsum(axis=-1)
-            u = rng.random(probs.shape[:-1] + (1,)) * cum[..., -1:]
-            return np.minimum((u > cum).sum(axis=-1), self.n_states - 1).astype(
-                np.int64
-            )
-
         initial = np.asarray(self.initial.conditional_probs(cov0, index))
-        states[:, 0] = draw(initial[:, :, 0, :])
+        states[:, 0] = sample_categorical(rng, initial[:, :, 0, :])
         for t in range(1, horizon):
             cov = None
             if covt is not None:
                 cov = np.stack([c[min(t, len(c) - 1)] for c in covt])
             probs = np.asarray(self.transition.conditional_probs(cov, index))
-            states[:, t] = draw(probs[np.arange(n)[:, None], chains, states[:, t - 1]])
+            states[:, t] = sample_categorical(
+                rng, probs[np.arange(n)[:, None], chains, states[:, t - 1]]
+            )
         data = []
         for i, length in enumerate(lengths):
             idx = np.full(length, i)
@@ -372,6 +369,32 @@ class FHMM:
             ]
             data.append(np.hstack(columns).astype(np.float64))
         return data, [states[i, :length] for i, length in enumerate(lengths)]
+
+    def infer(
+        self,
+        data: Sequence[ArrayLike],
+        *,
+        covariates_initial: ArrayLike | None = None,
+        covariates_transition: Sequence[ArrayLike] | None = None,
+        vi_max_iter: int = 100,
+    ) -> Inference:
+        """Posterior of the hidden states of ``data``, to predict from.
+
+        All the observations are visible; the parameters are not updated. Returns an
+        `fhmm.prediction.Inference` with the smoothing and filtering posteriors,
+        the reconstruction and the forecasts.
+
+        Args:
+            data, covariates_initial, covariates_transition: As in `fit`.
+            vi_max_iter: Maximum number of variational iterations (the posterior is
+                started from scratch); ignored with exact inference.
+        """
+        prepared = _prepare(
+            data, self.dimension, covariates_initial, covariates_transition
+        )
+        run = _Run(self, prepared, training=False, paired=False)
+        run.infer(vi_max_iter)
+        return Inference(self, run)
 
     def score(
         self,
@@ -510,6 +533,18 @@ class _Run:
     def e_step(self) -> float:
         self.iteration += 1
         self._draw_masks()
+        self._variational(self.model.vi_max_iter)
+        self._last_elbo = self._elbo()[0]
+        logger.info("E-step %d: ELBO %.6f", self.iteration, self._last_elbo)
+        return self._last_elbo
+
+    def infer(self, max_iter: int) -> None:
+        """Posterior with nothing hidden, after at most ``max_iter`` VI steps."""
+        self.iteration += 1
+        self._draw_masks()
+        self._variational(max_iter)
+
+    def _variational(self, max_iter: int) -> None:
         model = self.model
         rows = self.row_weight > 0
 
@@ -538,10 +573,7 @@ class _Run:
         if model.exact:
             self.posterior.update(self._logh(np.empty(0)), rows)
         else:
-            fit_vi(update, Threshold(model.vi_tol, model.vi_max_iter))
-        self._last_elbo = self._elbo()[0]
-        logger.info("E-step %d: ELBO %.6f", self.iteration, self._last_elbo)
-        return self._last_elbo
+            fit_vi(update, Threshold(model.vi_tol, max_iter))
 
     # -------------------------------------------------------------- M-step
 

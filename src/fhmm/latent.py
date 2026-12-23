@@ -151,6 +151,10 @@ class LatentPosterior:
         """Posterior with the shape of `logh`: the joint one in exact mode."""
         return self._posterior(**kwargs).gamma
 
+    def joint_alpha(self, **kwargs: Any) -> NDArray[np.float64]:
+        """Filtering distribution shaped like `logh` (joint in exact mode)."""
+        return self._posterior(**kwargs).alpha
+
     def alpha(self, **kwargs: Any) -> NDArray[np.float64]:
         """Marginal filtering distribution of each chain, ``(N, C, K)``."""
         post = self._posterior(**kwargs)

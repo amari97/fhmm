@@ -274,8 +274,10 @@ def emission_monotone(
     Args:
         mu: ``(intercept, increments)``. ``intercept`` is shared (``p`` values) or
             patient-specific (shape ``(n_patients, p)``); ``increments`` has shape
-            ``(2, p, C, K-1)`` (increase and decrease parts), or any shape holding
-            ``p * C * (K-1)`` free increments.
+            ``(2, p, C, K-1)`` (increase and decrease parts: only a four-dimensional
+            array whose first three axes are ``(2, p, C)`` is read this way), or any
+            other shape holding ``p * C * (K-1)`` free increments, such as
+            ``(p, C, K-1)``.
         index: Patient of each observation, used to select the rows of a
             patient-specific intercept. Ignored for a shared intercept.
         dimension: Number of output dimensions ``p``.
@@ -291,8 +293,14 @@ def emission_monotone(
         msg = f"Expected 2 parameter blocks, got {len(mu)}."
         raise ValueError(msg)
     increments = jnp.asarray(mu[1])
-    if increments.shape[0] == 2:
+    if increments.ndim == 4 and increments.shape[:3] == (2, dimension, dep_dim):
         increments = increments[0] - increments[1]
+    if increments.size % (dimension * dep_dim) != 0:
+        msg = (
+            f"The increments ({increments.size} values) must hold p * C * (K - 1) "
+            f"values, with p={dimension} and C={dep_dim}."
+        )
+        raise ValueError(msg)
     increments = increments.reshape(dimension, dep_dim, -1)  # p x C x (K-1)
     cumulative = jnp.cumsum(
         jnp.concatenate((jnp.zeros((dimension, dep_dim, 1)), increments), axis=-1),

@@ -271,3 +271,20 @@ def test_package_band_mask() -> None:
     np.testing.assert_array_equal(package_band_mask(3, 0), np.eye(3))
     with pytest.raises(ValueError, match="bandwidth"):
         package_band_mask(3, -1)
+
+
+def test_emission_monotone_free_increments_with_two_outputs_are_not_split() -> None:
+    # A leading axis of size 2 (here P = 2) is not an increase/decrease pair.
+    inc = rng.normal(size=(P, C, K - 1))
+    out = emission_monotone((np.zeros((1, P)), inc), None, P, C, no_intercept=True)
+    cumulative = np.cumsum(np.concatenate([np.zeros((P, C, 1)), inc], -1), -1)
+    np.testing.assert_allclose(out, cumulative.reshape(P, -1), rtol=1e-5)
+    flat = emission_monotone(
+        (np.zeros((1, P)), inc.reshape(-1)), None, P, C, no_intercept=True
+    )
+    np.testing.assert_allclose(flat, out, rtol=1e-6)
+
+
+def test_emission_monotone_rejects_increments_of_the_wrong_size() -> None:
+    with pytest.raises(ValueError, match="must hold p \\* C"):
+        emission_monotone((np.zeros((1, P)), np.zeros(P * C + 1)), None, P, C)
