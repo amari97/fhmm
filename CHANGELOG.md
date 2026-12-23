@@ -80,6 +80,13 @@ All notable changes are documented here. The format follows
   `forecast` (state probabilities and expected observations after the end of each
   sequence, with future transition covariates) and `simulate`. Expectations use the
   joint posterior in exact mode and the product of the chains' marginals otherwise.
+- `FHMM.save`/`FHMM.load` (and `state_dict`/`load_state_dict`): parameters and fit
+  results in a compressed `.npz` read without `pickle`, so untrusted files cannot run
+  code. The model structure is rebuilt by the caller; shapes, chains, states and emission
+  names are checked, and parts (initial, transition, emissions) can be loaded separately.
+  `save(include_posterior=True)` also stores the posterior of the training data, and
+  `fit(warm_start=True)` restarts variational inference from the posterior of the
+  previous fit or of a loaded file (the data must have the same layout).
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.

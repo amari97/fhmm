@@ -21,8 +21,9 @@ the objective.
 
 import copy
 import logging
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -43,6 +44,9 @@ from fhmm.prediction import Inference
 from fhmm.time_sampling import AllTimes, TimeSampler
 
 logger = logging.getLogger(__name__)
+
+_FORMAT = 1
+_PARTS = ("initial", "transition", "emissions")
 
 _TINY = 1e-300
 
@@ -103,6 +107,39 @@ def _prepare(
     )
     row_time = np.repeat(np.arange(max_time), np.diff(sequences.split_time))
     return _Data(sequences, obs, row_time, sequence_data)
+
+
+@dataclass(frozen=True)
+class PosteriorState:
+    """Log-potentials of the posterior of the hidden states, to restart inference from.
+
+    Attributes:
+        logh: The log-potentials: ``(N, C, K)`` for variational inference, ``(N, K,
+            ..., K)`` for exact inference.
+        split_time: Layout of the rows of the data they were computed on.
+        sequence_index: Sequence of each row.
+        exact: Whether they come from exact inference.
+    """
+
+    logh: NDArray[np.float64]
+    split_time: NDArray[np.int64]
+    sequence_index: NDArray[np.int64]
+    exact: bool
+
+    def check(self, sequences: Sequences, *, exact: bool) -> None:
+        """Raise a `ValueError` if the posterior does not fit these sequences."""
+        if self.exact != exact:
+            msg = "The saved posterior comes from "
+            msg += "exact" if self.exact else "variational"
+            msg += " inference, the model uses "
+            msg += "exact." if exact else "variational."
+            raise ValueError(msg)
+        same = np.array_equal(self.split_time, sequences.split_time) and np.array_equal(
+            self.sequence_index, sequences.sequence_index
+        )
+        if not same:
+            msg = "The saved posterior was computed on data with a different layout."
+            raise ValueError(msg)
 
 
 class FHMM:
@@ -251,6 +288,7 @@ class FHMM:
         self.n_iter_ = 0
         self.posterior_: LatentPosterior | None = None
         self.sequences_: Sequences | None = None
+        self.posterior_state_: PosteriorState | None = None
 
     def _check_structure(self) -> None:
         c, k = self.n_chain, self.n_states
@@ -284,6 +322,7 @@ class FHMM:
         covariates_transition: Sequence[ArrayLike] | None = None,
         monitor: Monitor | None = None,
         callback: Callback | None = None,
+        warm_start: bool = False,
     ) -> "FHMM":
         """Fit the model by EM.
 
@@ -302,6 +341,10 @@ class FHMM:
                 ELBO below 1e-4, with a waiting time of 10 and at most 100 iterations.
             callback: Optional ``callback(name, value, step)`` called with the ELBO
                 after each E-step and M-step.
+            warm_start: Start the variational inference from the posterior of the
+                previous fit (or of a loaded file) instead of from the initial
+                distribution. The data must have the same layout: same sequences, in
+                the same order and with the same lengths.
 
         Returns:
             The fitted model.
@@ -312,7 +355,20 @@ class FHMM:
             data, self.dimension, covariates_initial, covariates_transition
         )
         self.time_sampler.init(prepared.sequence_data)
-        run = _Run(self, prepared, training=True, paired=isinstance(monitor, Combined))
+        start = None
+        if warm_start:
+            start = self.posterior_state_
+            if start is None:
+                msg = "No posterior to start from: fit the model or load one first."
+                raise ValueError(msg)
+            start.check(prepared.sequences, exact=self.exact)
+        run = _Run(
+            self,
+            prepared,
+            training=True,
+            paired=isinstance(monitor, Combined),
+            start=start,
+        )
         self.n_iter_ = fit_em(run, monitor, callback=callback)
         return self
 
@@ -414,6 +470,184 @@ class FHMM:
         run = _Run(self, prepared, training=False, paired=False)
         return run.e_step()
 
+    # -------------------------------------------------------- saving, loading
+
+    def state_dict(self) -> dict[str, NDArray[Any]]:
+        """Parameters of the model, with the metadata needed to check them on loading.
+
+        Only numbers are stored: the structure of the model (parametrizations,
+        penalties, emission classes) is code, and is rebuilt by the caller before
+        `load_state_dict`. The arrays are copies.
+        """
+        state: dict[str, NDArray[Any]] = {
+            "format": np.array(_FORMAT),
+            "n_chain": np.array(self.n_chain),
+            "n_states": np.array(self.n_states),
+            "emission_names": np.array([e.name for e in self.emissions]),
+        }
+        for part, variable in (
+            ("initial", self.initial),
+            ("transition", self.transition),
+        ):
+            for i, block in enumerate(variable.param):
+                state[f"{part}.{i}"] = np.array(block)
+        for i, emission in enumerate(self.emissions):
+            state[f"emissions.{i}"] = emission._flat().copy()  # noqa: SLF001
+        return state
+
+    def load_state_dict(
+        self,
+        state: Mapping[str, ArrayLike],
+        *,
+        parts: Sequence[str] = _PARTS,
+    ) -> None:
+        """Set parameters from `state_dict`; nothing is changed if a check fails.
+
+        Args:
+            state: Output of `state_dict`, of a model with the same structure.
+            parts: What to load among ``"initial"``, ``"transition"`` and
+                ``"emissions"``; for example to keep the fitted emissions and
+                re-estimate the dynamics.
+
+        Raises:
+            ValueError: If the format, the numbers of chains, states or emissions,
+                the emission names or the shapes of the parameters differ.
+        """
+        unknown = set(parts) - set(_PARTS)
+        if unknown:
+            msg = f"Unknown parts {sorted(unknown)}; choose among {_PARTS}."
+            raise ValueError(msg)
+        self._check_state(state)
+        hidden = {"initial": self.initial, "transition": self.transition}
+        blocks: dict[str, tuple[NDArray[Any], ...]] = {}
+        for part, variable in hidden.items():
+            if part not in parts:
+                continue
+            new = tuple(
+                np.asarray(state[f"{part}.{i}"]) for i in range(len(variable.param))
+            )
+            for i, (value, old) in enumerate(zip(new, variable.param, strict=True)):
+                if value.shape != np.shape(old):
+                    expected = np.shape(old)
+                    msg = f"`{part}.{i}` has shape {value.shape}, expected {expected}."
+                    raise ValueError(msg)
+            blocks[part] = new
+        flats: list[NDArray[np.float64]] = []
+        if "emissions" in parts:
+            for i, emission in enumerate(self.emissions):
+                flat = np.asarray(state[f"emissions.{i}"], dtype=np.float64)
+                shape = emission._flat().shape  # noqa: SLF001
+                if flat.shape != shape:
+                    msg = f"`emissions.{i}` has shape {flat.shape}, expected {shape}."
+                    raise ValueError(msg)
+                flats.append(flat)
+        for part, new in blocks.items():
+            hidden[part].param = new
+        for emission, flat in zip(self.emissions, flats, strict=False):
+            emission._load(flat)  # noqa: SLF001
+
+    def _check_state(self, state: Mapping[str, ArrayLike]) -> None:
+        if "format" not in state or int(np.asarray(state["format"])) != _FORMAT:
+            msg = f"Unsupported or missing state format (expected {_FORMAT})."
+            raise ValueError(msg)
+        for key, value in (("n_chain", self.n_chain), ("n_states", self.n_states)):
+            if int(np.asarray(state[key])) != value:
+                found = int(np.asarray(state[key]))
+                msg = f"`{key}` is {found} in the state, {value} in the model."
+                raise ValueError(msg)
+        names = [str(n) for n in np.asarray(state["emission_names"])]
+        if names != [e.name for e in self.emissions]:
+            own = [e.name for e in self.emissions]
+            msg = f"The state has emissions {names}, the model has {own}."
+            raise ValueError(msg)
+        needed = [
+            f"{part}.{i}"
+            for part, variable in (
+                ("initial", self.initial),
+                ("transition", self.transition),
+            )
+            for i in range(len(variable.param))
+        ] + [f"emissions.{i}" for i in range(len(self.emissions))]
+        missing = [key for key in needed if key not in state]
+        if missing:
+            msg = f"The state lacks {missing}: the structure of the model differs."
+            raise ValueError(msg)
+
+    def save(self, path: str | Path, *, include_posterior: bool = False) -> None:
+        """Write the parameters to a compressed ``.npz`` file, with the fit results.
+
+        The file holds numbers only and is read without ``pickle``, so loading an
+        untrusted file cannot run code.
+
+        Args:
+            path: Destination.
+            include_posterior: Also store the posterior of the hidden states of the
+                training data (to continue fitting with ``fit(warm_start=True)``).
+                It holds one row per observation of the training data, so leave it
+                out of files that are shared.
+        """
+        extra = {
+            "elbo": np.array(np.nan if self.elbo_ is None else self.elbo_),
+            "n_iter": np.array(self.n_iter_),
+            "is_fitted": np.array(self.is_fitted),
+        }
+        if include_posterior:
+            state = self.posterior_state_
+            if state is None:
+                msg = "There is no posterior to save: fit the model first."
+                raise ValueError(msg)
+            extra |= {
+                "posterior.logh": state.logh,
+                "posterior.split_time": state.split_time,
+                "posterior.sequence_index": state.sequence_index,
+                "posterior.exact": np.array(state.exact),
+            }
+        with Path(path).open("wb") as file:
+            arrays: dict[str, Any] = {**self.state_dict(), **extra}
+            np.savez_compressed(file, **arrays)
+
+    def load(self, path: str | Path, *, parts: Sequence[str] | None = None) -> "FHMM":
+        """Load parameters saved by `save` into this model, which must be built like it.
+
+        Build the model with the same chains, states, emissions, parametrizations and
+        number of individuals, then call `load`. Fit results (``elbo_``, ``n_iter_``)
+        are restored when everything is loaded.
+
+        Args:
+            path: File written by `save`.
+            parts: What to load among ``"initial"``, ``"transition"``, ``"emissions"``
+                and ``"posterior"`` (the saved posterior of the training data, if the
+                file has one). By default everything the file holds.
+
+        Returns:
+            The model.
+        """
+        with np.load(Path(path), allow_pickle=False) as archive:
+            state = {key: archive[key] for key in archive.files}
+        has_posterior = "posterior.logh" in state
+        if parts is None:
+            parts = (*_PARTS, "posterior") if has_posterior else _PARTS
+        if "posterior" in parts and not has_posterior:
+            msg = (
+                "The file holds no posterior: it was saved without `include_posterior`."
+            )
+            raise ValueError(msg)
+        params = [p for p in parts if p != "posterior"]
+        self.load_state_dict(state, parts=params)
+        if "posterior" in parts:
+            self.posterior_state_ = PosteriorState(
+                np.asarray(state["posterior.logh"], dtype=np.float64),
+                np.asarray(state["posterior.split_time"], dtype=np.int64),
+                np.asarray(state["posterior.sequence_index"], dtype=np.int64),
+                bool(state["posterior.exact"]),
+            )
+        if set(params) == set(_PARTS):
+            elbo = float(state["elbo"])
+            self.elbo_ = None if np.isnan(elbo) else elbo
+            self.n_iter_ = int(state["n_iter"])
+            self.is_fitted = bool(state["is_fitted"])
+        return self
+
     def nb_param(self) -> int:
         """Number of parameters of the model."""
         return (
@@ -438,9 +672,16 @@ class _Run:
     """One fit (or one scoring) of a model on a dataset: implements `EMModel`."""
 
     def __init__(
-        self, model: FHMM, data: _Data, *, training: bool, paired: bool
+        self,
+        model: FHMM,
+        data: _Data,
+        *,
+        training: bool,
+        paired: bool,
+        start: PosteriorState | None = None,
     ) -> None:
         self.model = model
+        self._start = start
         self.data = data
         self.training = training
         self.paired = paired
@@ -463,12 +704,14 @@ class _Run:
             self._transition,
             exact=model.exact,
         )
-        self._best: tuple[float, dict[str, Any]] | None = None
+        self._best: tuple[float, dict[str, NDArray[Any]]] | None = None
         self._last_elbo = -np.inf
 
     # ------------------------------------------------------------- set-up
 
     def _initial_logh(self) -> NDArray[np.float64]:
+        if self._start is not None:
+            return self._start.logh.copy()
         model = self.model
         n, c, k = self.n_rows, model.n_chain, model.n_states
         if model.exact:
@@ -693,30 +936,25 @@ class _Run:
 
     # ------------------------------------------------------------ best model
 
-    def _state(self) -> dict[str, Any]:
-        model = self.model
-        return {
-            "initial": model.initial.param,
-            "transition": model.transition.param,
-            "emissions": [e._flat().copy() for e in model.emissions],  # noqa: SLF001
-        }
-
     def _store_best(self, elbo: float) -> None:
         if self.model.store_best and (self._best is None or elbo > self._best[0]):
-            self._best = (elbo, self._state())
+            self._best = (elbo, self.model.state_dict())
 
     def finalize(self) -> None:
         model = self.model
         if model.store_best and self._best is not None:
             elbo, state = self._best
-            model.initial.param = state["initial"]
-            model.transition.param = state["transition"]
-            for emission, flat in zip(model.emissions, state["emissions"], strict=True):
-                emission._load(flat)  # noqa: SLF001
+            model.load_state_dict(state)
             self._sync()
             model.elbo_ = elbo
         else:
             model.elbo_ = self._last_elbo
         model.is_fitted = True
         model.posterior_ = self.posterior
+        model.posterior_state_ = PosteriorState(
+            self.posterior.logh.copy(),
+            np.asarray(self.sequences.split_time).copy(),
+            np.asarray(self.sequences.sequence_index).copy(),
+            model.exact,
+        )
         model.sequences_ = self.sequences
