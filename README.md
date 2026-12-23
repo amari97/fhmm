@@ -55,6 +55,26 @@ page](https://amari97.github.io/fhmm/performance/), a compiled EM iteration take
 0.5 seconds for 400 to 2000 individuals, 4 to 10 times faster than the research code
 this package comes from.
 
+## Reference
+
+The model and the fitting procedure come from: A. Mari, E. Krymova, G. Obozinski,
+M. L. Marques de Sa Faquetti, A. Martinez de la Torre and A. Burden, [*A Structural FHMM
+for Interpretable Disease Trajectories in T2DM*](https://arxiv.org/abs/2608.24328),
+arXiv:2608.24328, 2026. This package is a rewrite of the research code of that paper.
+
+```bibtex
+@misc{mari2026structural,
+  title         = {A Structural {FHMM} for Interpretable Disease Trajectories in {T2DM}},
+  author        = {Mari, Alessandro and Krymova, Ekaterina and Obozinski, Guillaume and
+                   Marques de Sa Faquetti, Maria Luisa and
+                   Martinez de la Torre, Adrian and Burden, Andrea},
+  year          = {2026},
+  eprint        = {2608.24328},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+}
+```
+
 ## Installation
 
 ```bash

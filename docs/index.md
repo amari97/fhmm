@@ -18,6 +18,26 @@ all chains. The [method page](method.md) has the details.
   number of chains.
 * [API reference](api.md).
 
+## Reference
+
+A. Mari, E. Krymova, G. Obozinski, M. L. Marques de Sa Faquetti, A. Martinez de la Torre
+and A. Burden, [*A Structural FHMM for Interpretable Disease Trajectories in
+T2DM*](https://arxiv.org/abs/2608.24328), arXiv:2608.24328, 2026. This package is a
+rewrite of the research code of that paper.
+
+```bibtex
+@misc{mari2026structural,
+  title         = {A Structural {FHMM} for Interpretable Disease Trajectories in {T2DM}},
+  author        = {Mari, Alessandro and Krymova, Ekaterina and Obozinski, Guillaume and
+                   Marques de Sa Faquetti, Maria Luisa and
+                   Martinez de la Torre, Adrian and Burden, Andrea},
+  year          = {2026},
+  eprint        = {2608.24328},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+}
+```
+
 ## Installation
 
 ```bash
