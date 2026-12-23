@@ -25,14 +25,22 @@ dependencies = [
     "scipy>=1.11",
 ]
 
+[project.optional-dependencies]
+tracking = [
+    "mlflow-skinny>=2.14",
+]
+
 [dependency-groups]
 dev = [
+    "alembic>=1.20.1",
+    "mlflow-skinny>=2.14",
     "mypy>=1.10",
     "pre-commit>=3.7",
     "pytest>=8",
     "pytest-cov>=5",
     "ruff>=0.5",
     "scipy-stubs>=1.18.1.2",
+    "sqlalchemy>=2.1.10",
 ]
 
 [build-system]

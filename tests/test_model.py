@@ -478,3 +478,17 @@ def test_sequential_updates_fit_two_chains() -> None:
     model = build(2, vi_update="sequential")
     model.fit(data, monitor=RelativeDiff(0.0, 4))
     assert np.isfinite(model.elbo_)  # type: ignore[arg-type]
+
+
+def test_callback_receives_variational_steps_numbered_over_the_fit() -> None:
+    data, _ = generating_model().sample([6] * 20, rng=np.random.default_rng(0))
+    events: list[tuple[str, int]] = []
+    model = build(1)
+    model.fit(
+        data,
+        monitor=RelativeDiff(0.0, 3),
+        callback=lambda name, value, step: events.append((name, step)),
+    )
+    steps = [step for name, step in events if name == "vi_objective"]
+    assert len(steps) >= 3
+    assert steps == list(range(len(steps)))

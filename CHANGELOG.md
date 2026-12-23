@@ -87,6 +87,10 @@ All notable changes are documented here. The format follows
   `save(include_posterior=True)` also stores the posterior of the training data, and
   `fit(warm_start=True)` restarts variational inference from the posterior of the
   previous fit or of a loaded file (the data must have the same layout).
+- `fhmm.tracking` (optional extra `fhmm[tracking]`): `MlflowCallback` logs the model
+  configuration, the ELBO at every iteration and, optionally, parameter summaries to the
+  active MLflow run; `log_model` stores the fitted model as an artifact. `FHMM.fit` now
+  also reports the variational iterations (`vi_objective`) to the callback.
 - Row selections of the M-steps are padded to few distinct sizes
   (`fhmm._data.row_selection`), so changing masks and minibatches do not trigger
   recompilation by JAX.

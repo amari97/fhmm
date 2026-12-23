@@ -368,6 +368,7 @@ class FHMM:
             training=True,
             paired=isinstance(monitor, Combined),
             start=start,
+            callback=callback,
         )
         self.n_iter_ = fit_em(run, monitor, callback=callback)
         return self
@@ -679,9 +680,12 @@ class _Run:
         training: bool,
         paired: bool,
         start: PosteriorState | None = None,
+        callback: Callback | None = None,
     ) -> None:
         self.model = model
         self._start = start
+        self._callback = callback
+        self._vi_steps = 0
         self.data = data
         self.training = training
         self.paired = paired
@@ -781,6 +785,12 @@ class _Run:
         logger.info("E-step %d: ELBO %.6f", self.iteration, self._last_elbo)
         return self._last_elbo
 
+    def _forward_vi(self, name: str, value: float, _step: int) -> None:
+        """Pass VI events to the user callback, numbered over the whole fit."""
+        if self._callback is not None:
+            self._callback(name, value, self._vi_steps)
+        self._vi_steps += 1
+
     def infer(self, max_iter: int) -> None:
         """Posterior with nothing hidden, after at most ``max_iter`` VI steps."""
         self.iteration += 1
@@ -816,7 +826,11 @@ class _Run:
         if model.exact:
             self.posterior.update(self._logh(np.empty(0)), rows)
         else:
-            fit_vi(update, Threshold(model.vi_tol, max_iter))
+            fit_vi(
+                update,
+                Threshold(model.vi_tol, max_iter),
+                callback=self._forward_vi,
+            )
 
     # -------------------------------------------------------------- M-step
 
