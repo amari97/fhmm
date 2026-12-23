@@ -37,3 +37,14 @@ All notable changes are documented here. The format follows
   that is computed once and reused until the log-emissions, the distributions or the
   query arguments change. Parameter arrays of variables are now read-only and
   variables expose a `version` counter.
+- `fhmm.convergence`: stopping rules of the iterative algorithms (`RelativeDiff`,
+  `Threshold`, `Combined`) with a hard `max_iter` limit, an optional `waiting_time`, and
+  `logging` output instead of prints.
+- `fhmm.solvers`: `minimize_tnc` (bounded smooth minimization with scipy) and
+  `ProximalGradient`, an accelerated proximal gradient solver with backtracking and a
+  Cauchy step-size initialization, plus `group_soft_threshold`, the group-lasso
+  proximal operator. `ProximalGradient(warm_momentum=True)` continues the
+  momentum across successive solves. Adds `scipy` as a dependency.
+- `fhmm.learning`: `fit_em` and `fit_vi` fitting loops driven by a convergence monitor,
+  with an `EMModel` protocol and an optional progress callback. The model is always
+  finalized, also after an error or a keyboard interrupt.
