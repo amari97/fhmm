@@ -69,7 +69,7 @@ jobs:
       - run: uv run pytest --cov-report=xml
       # One upload per run is enough. Without the CODECOV_TOKEN secret (forks,
       # Dependabot) the upload is skipped without failing the job.
-      - uses: codecov/codecov-action@v5
+      - uses: codecov/codecov-action@v7
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
